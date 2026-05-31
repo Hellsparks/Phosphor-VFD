@@ -1,0 +1,25 @@
+{
+  "name": "phosphor-vfd-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "express": "5.2.1",
+    "fast-xml-parser": "^5.8.0",
+    "fflate": "^0.8.3",
+    "multer": "^1.4.5-lts.2",
+    "postcss": "^8.5.15"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/multer": "^1.4.12",
+    "@types/node": "^22.15.29",
+    "tsx": "^4.19.4",
+    "typescript": "~5.8.3"
+  }
+}

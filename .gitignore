@@ -1,0 +1,59 @@
+# ── Dependencies ──────────────────────────────────────────────────────────────
+node_modules/
+.pnp
+.pnp.js
+
+# ── Build output ───────────────────────────────────────────────────────────────
+app/dist/
+server/dist/
+
+# ── Tauri / Rust ───────────────────────────────────────────────────────────────
+app/src-tauri/target/
+app/src-tauri/WixTools/
+app/src-tauri/gen/
+
+# ── Python sidecar ─────────────────────────────────────────────────────────────
+input/.venv/
+input/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# ── Claude Code (contains machine-specific paths and personal session data) ────
+.claude/
+
+# ── User data (module library stored locally, not part of the project) ─────────
+# ~/.local/share/phosphor-vfd/ is outside the repo, but guard temp data dirs too
+data/
+*.schelm
+
+# ── Setup artifacts ────────────────────────────────────────────────────────────
+# files.zip was the original spec delivery — contents are already in skills/
+files.zip
+
+# ── Logs and temp files ────────────────────────────────────────────────────────
+*.log
+*.log.*
+/tmp/
+
+# ── Environment / secrets ──────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── OS ─────────────────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ── IDE ────────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

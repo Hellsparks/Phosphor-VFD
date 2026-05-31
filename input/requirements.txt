@@ -1,0 +1,7 @@
+# Linux: direct uinput via python-evdev
+# Requires /dev/uinput access — add user to 'input' group, then log out/in:
+#   sudo usermod -aG input $USER
+evdev==1.9.3; sys_platform == "linux"
+
+# Windows: synthetic input via pynput
+pynput==1.8.2; sys_platform == "win32"
