@@ -1,0 +1,30 @@
+[package]
+name = "phosphor-vfd"
+description = "Phosphor VFD host app: serves touch panels and drives a virtual joystick"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+vfd-core.workspace = true
+vfd-output.workspace = true
+vfd-telemetry.workspace = true
+vfd-server.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tokio.workspace = true
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+
+[features]
+# Embeds the host UI instead of using a dev server. `cargo tauri build` turns
+# this on by itself; plain `cargo build --release --features custom-protocol` works too.
+custom-protocol = ["tauri/custom-protocol"]

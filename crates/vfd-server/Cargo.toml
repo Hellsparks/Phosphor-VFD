@@ -1,0 +1,32 @@
+[package]
+name = "vfd-server"
+description = "Phosphor VFD host server: serves the panel, runs the WebSocket protocol, drives outputs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+vfd-core.workspace = true
+vfd-output.workspace = true
+vfd-telemetry.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tokio.workspace = true
+axum.workspace = true
+futures-util.workspace = true
+rust-embed = "8"
+mime_guess = "2"
+getrandom = "0.4"
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio-tungstenite = "0.30"
+
+[[bin]]
+name = "vfd-headless"
+path = "src/main.rs"

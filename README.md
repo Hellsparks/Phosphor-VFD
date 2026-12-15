@@ -1,5 +1,7 @@
 # Phosphor VFD
 
+> **v2 (Rust + Tauri, virtual joystick) is in progress on this branch.** See [docs/v2.md](docs/v2.md). The text below describes v1.
+
 A self-hosted GameGlass replacement for Star Citizen. Runs a local web server on your gaming PC; your phone, tablet, or second screen loads a touch panel of buttons and sliders that fire keystrokes into the game.
 
 ## Features

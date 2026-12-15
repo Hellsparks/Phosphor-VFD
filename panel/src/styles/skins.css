@@ -1,0 +1,21 @@
+/* Manufacturer skins: swap tokens, nothing else. Pick with module "skin". */
+@layer skin {
+  [data-skin='drake'] {
+    --vfd-fg: #ffb547;
+    --vfd-fg-rgb: 255 181 71;
+    --vfd-fg-hi: #ffe7c2;
+    --vfd-dim: #b08a55;
+    --vfd-dimmer: #6e5533;
+    --vfd-ink: #1b1003;
+    --vfd-warn: #ff5a4f;
+    --vfd-warn-rgb: 255 90 79;
+  }
+  [data-skin='aegis'] {
+    --vfd-fg: #9cd4ff;
+    --vfd-fg-rgb: 156 212 255;
+    --vfd-fg-hi: #eef8ff;
+    --vfd-dim: #6f8fa8;
+    --vfd-dimmer: #3f566a;
+    --vfd-ink: #04101b;
+  }
+}

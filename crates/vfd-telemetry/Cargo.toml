@@ -1,0 +1,23 @@
+[package]
+name = "vfd-telemetry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+bytes = "1.12.2"
+memchr = "2.8.4"
+prost = "0.14"
+prost-reflect = "0.16"
+prost-types = "0.14"
+tonic = { version = "0.14", default-features = false, features = ["transport", "codegen"] }
+vfd-core.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"

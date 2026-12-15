@@ -1,0 +1,12 @@
+@layer controls {
+  .vfd-ctl[data-kind='gauge'] { cursor: default; background: none; border-color: rgb(var(--vfd-fg-rgb) / 0.22); align-items: stretch; justify-content: center; gap: 8px; padding: 8px 12px; }
+  .vfd-ctl[data-kind='gauge']::before, .vfd-ctl[data-kind='gauge']::after { display: none; }
+  .vfd-ctl[data-kind='gauge'] .vfd-hdr { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .vfd-ctl[data-kind='gauge'] .vfd-readout { font: 400 15px var(--vfd-mono); color: var(--vfd-fg-hi); letter-spacing: 0.08em; }
+  .vfd-bar { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; height: 12px; }
+  .vfd-bar i { background: rgb(var(--vfd-fg-rgb) / 0.12); }
+  .vfd-bar i[data-lit='1'] { background: var(--vfd-fg); box-shadow: var(--vfd-glow); }
+  .vfd-ctl[data-kind='gauge'][data-state='low'] .vfd-bar i[data-lit='1'] { background: var(--vfd-warn); box-shadow: none; }
+  .vfd-ctl[data-kind='gauge'][data-state='low'] .vfd-readout { color: var(--vfd-warn); }
+  .vfd-ctl[data-kind='gauge'][data-state='unknown'] { opacity: 0.45; }
+}

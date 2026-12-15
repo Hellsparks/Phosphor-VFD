@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Phosphor VFD
+Comment=Touch panels for flight and space sims
+Exec=phosphor-vfd
+Icon=phosphor-vfd
+Categories=Game;Utility;
+Terminal=false
+StartupWMClass=phosphor-vfd
