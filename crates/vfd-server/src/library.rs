@@ -11,6 +11,7 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+pub use vfd_core::ModuleInfo;
 use vfd_core::{Module, ModuleError};
 
 use crate::BUNDLED_MODULE;
@@ -33,31 +34,6 @@ pub enum LibraryError {
     Builtin,
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
-}
-
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct ModuleInfo {
-    pub id: String,
-    pub name: String,
-    pub author: String,
-    pub version: String,
-    pub pages: Vec<String>,
-    pub controls: usize,
-    pub builtin: bool,
-}
-
-impl ModuleInfo {
-    fn of(m: &Module, builtin: bool) -> Self {
-        ModuleInfo {
-            id: m.id.clone(),
-            name: m.name.clone(),
-            author: m.author.clone(),
-            version: m.version.clone(),
-            pages: m.pages.iter().map(|p| p.short.clone()).collect(),
-            controls: m.controls().count(),
-            builtin,
-        }
-    }
 }
 
 pub struct Library {

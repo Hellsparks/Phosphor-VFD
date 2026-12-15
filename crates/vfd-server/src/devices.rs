@@ -47,6 +47,8 @@ pub struct Devices {
     require: bool,
     path: Option<PathBuf>,
     approved: Vec<DeviceRecord>,
+    /// Trusted for this run only, never saved or listed.
+    session: Vec<DeviceRecord>,
     pending: HashMap<String, (String, u64, Vec<oneshot::Sender<bool>>)>,
     online: HashMap<String, usize>,
     pending_count: watch::Sender<usize>,
@@ -78,6 +80,7 @@ impl Devices {
             require,
             path,
             approved,
+            session: Vec::new(),
             pending: HashMap::new(),
             online: HashMap::new(),
             pending_count: watch::channel(0).0,
@@ -113,9 +116,19 @@ impl Devices {
         }
     }
 
+    /// Approve a token for this run only (the host's own editor window).
+    pub fn trust(&mut self, token: &str, name: &str) {
+        if !self.approved.iter().any(|d| d.token == token) {
+            self.session.push(DeviceRecord { token: token.into(), name: name.into(), approved_at: now(), last_seen: now() });
+        }
+    }
+
     /// Called after the access key matched.
     pub fn admit(&mut self, token: &str, name: &str) -> Admission {
         let name = clean_name(name);
+        if self.session.iter().any(|d| d.token == token) {
+            return Admission::Allowed;
+        }
         if let Some(d) = self.approved.iter_mut().find(|d| d.token == token) {
             d.last_seen = now();
             d.name = name;

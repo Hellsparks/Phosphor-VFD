@@ -155,6 +155,33 @@ pub struct Module {
     pub pages: Vec<Page>,
 }
 
+/// Library listing entry.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModuleInfo {
+    pub id: String,
+    pub name: String,
+    pub author: String,
+    pub version: String,
+    /// Page soft-key labels.
+    pub pages: Vec<String>,
+    pub controls: usize,
+    pub builtin: bool,
+}
+
+impl ModuleInfo {
+    pub fn of(m: &Module, builtin: bool) -> Self {
+        ModuleInfo {
+            id: m.id.clone(),
+            name: m.name.clone(),
+            author: m.author.clone(),
+            version: m.version.clone(),
+            pages: m.pages.iter().map(|p| p.short.clone()).collect(),
+            controls: m.controls().count(),
+            builtin,
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum ModuleError {
     #[error("invalid JSON: {0}")]

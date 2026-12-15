@@ -8,7 +8,7 @@ export type Output =
   | { out: 'axis'; device?: number; axis: Axis; invert?: boolean }
   | { out: 'hat'; device?: number; hat?: number; dir: HatDir }
   | { out: 'keys'; keys: string[] }
-  | { out: 'macro'; steps: { keys: string[] }[] }
+  | { out: 'macro'; steps: { keys: string[]; hold_ms?: number; delay_ms?: number }[] }
   | { out: 'none' }
 
 export type ControlKind = 'button' | 'toggle' | 'hold' | 'rocker' | 'slider' | 'dpad' | 'knob' | 'stepper' | 'label'
@@ -56,6 +56,20 @@ export type ClientMsg =
   | { t: 'axis'; id: string; v: number }
   | { t: 'dir'; id: string; dir: HatDir; down: boolean }
   | { t: 'ping'; n: number }
+  | { t: 'test'; output: Output; delay_ms: number }
+  | { t: 'list_modules' }
+  | { t: 'get_module'; id: string }
+  | { t: 'save_module'; module: Module; activate: boolean }
+
+export interface ModuleInfo {
+  id: string
+  name: string
+  author: string
+  version: string
+  pages: string[]
+  controls: number
+  builtin: boolean
+}
 
 export type ServerMsg =
   | { t: 'welcome'; host: string; output: string; module: Module; state: Record<string, Value> }
@@ -63,6 +77,9 @@ export type ServerMsg =
   | { t: 'fired'; label: string }
   | { t: 'pong'; n: number }
   | { t: 'pending'; id: string }
+  | { t: 'modules'; active: string; modules: ModuleInfo[] }
+  | { t: 'module_data'; module: Module }
+  | { t: 'saved'; id: string }
   | { t: 'error'; msg: string }
 
 /** Short code shown on a control, e.g. JOY 04, AXIS Z, KEY ALT+D. */

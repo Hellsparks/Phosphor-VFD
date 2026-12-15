@@ -4,8 +4,9 @@ import * as link from './link.js'
 import * as test from './test.js'
 import * as modules from './modules.js'
 import * as devices from './devices.js'
+import * as edit from './edit.js'
 
-const pages = { LINK: link, TEST: test, MODULES: modules, DEVICES: devices }
+const pages = { LINK: link, TEST: test, EDIT: edit, MODULES: modules, DEVICES: devices }
 const mounted = {}
 const keys = $('tabs')
 

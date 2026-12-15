@@ -148,6 +148,12 @@ fn export_module(app: AppHandle, host: State<'_, Host>, id: String) -> Result<St
     Ok(path.display().to_string())
 }
 
+/// URL of the layout editor, pre-approved for this run.
+#[tauri::command]
+fn editor_url(host: State<'_, Host>) -> String {
+    host.server.editor_url()
+}
+
 #[tauri::command]
 fn devices(host: State<'_, Host>) -> DeviceList {
     host.server.devices()
@@ -226,7 +232,8 @@ pub fn run() {
             devices,
             decide_device,
             forget_device,
-            set_require_approval
+            set_require_approval,
+            editor_url
         ])
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
@@ -242,6 +249,7 @@ pub fn run() {
             config.module = library.active();
             config.require_approval = !dir.join("open-mode").exists();
             config.devices_file = Some(dir.join("devices.json"));
+            config.library = Some(Library::open(&dir)?);
             let server = tauri::async_runtime::block_on(vfd_server::start(config, out))?;
 
             // Bring the window up when a new device asks to be approved.

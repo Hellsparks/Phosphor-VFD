@@ -8,6 +8,8 @@ import { h } from './dom'
 import { Link } from './net'
 import { Panel } from './panel'
 import { styleguide } from './styleguide'
+import { Editor } from './editor/editor'
+import './editor/editor.css'
 
 const KEY_STORE = 'vfd.key'
 const DEVICE_STORE = 'vfd.device'
@@ -15,6 +17,9 @@ const TOKEN_STORE = 'vfd.token'
 
 /** Random id this browser keeps forever; the host approves it once. */
 function deviceToken(): string {
+  // The host's own editor window brings a token that is trusted for this run.
+  const given = new URL(location.href).searchParams.get('t')
+  if (given) return given
   let t = localStorage.getItem(TOKEN_STORE)
   if (!t) {
     const b = crypto.getRandomValues(new Uint8Array(16))
@@ -82,15 +87,18 @@ async function keepAwake() {
 
 function boot() {
   const app = document.getElementById('app')!
-  if (location.pathname.replace(/\/$/, '') === '/styleguide') return styleguide(app)
+  const route = location.pathname.replace(/\/$/, '')
+  if (route === '/styleguide') return styleguide(app)
+  const token = deviceToken()
   const key = accessKey()
   if (!key) return pairScreen(app)
+  if (route === '/editor') return editor(app, key, token)
 
   let panel: Panel | undefined = undefined
   const link = new Link(
     key,
     deviceName(),
-    deviceToken(),
+    token,
     (m) => panel?.onMessage(m),
     (s) => {
       if (s === 'denied') {
@@ -114,5 +122,17 @@ function boot() {
   document.addEventListener('pointerdown', () => void keepAwake(), { once: true })
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void keepAwake())
 }
+
+function editor(app: HTMLElement, key: string, token: string) {
+  let ed: Editor | undefined = undefined
+  const link = new Link(key, 'editor', token, (m) => ed?.onMessage(m), (s) => {
+    if (s === 'denied') return pairScreen(app, 'THE HOST DID NOT ACCEPT THIS EDITOR. OPEN IT FROM THE HOST APP.')
+    ed?.onLink(s)
+  })
+  ed = new Editor(link)
+  app.replaceChildren(ed.root)
+  link.connect()
+}
+
 
 boot()

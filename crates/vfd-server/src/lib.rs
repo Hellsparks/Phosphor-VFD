@@ -46,6 +46,8 @@ pub struct Config {
     pub require_approval: bool,
     /// Where approved devices are stored. `None` keeps them in memory.
     pub devices_file: Option<std::path::PathBuf>,
+    /// Module library for the editor. `None` disables saving.
+    pub library: Option<library::Library>,
 }
 
 impl Config {
@@ -57,6 +59,7 @@ impl Config {
             module: Module::from_json(BUNDLED_MODULE).expect("bundled module is valid"),
             require_approval: false,
             devices_file: None,
+            library: None,
         }
     }
 }
@@ -118,6 +121,7 @@ struct App {
     devices: Arc<Mutex<Devices>>,
     /// Device tokens whose connections must close (forgotten devices).
     kick: broadcast::Sender<String>,
+    library: Option<Arc<library::Library>>,
 }
 
 /// How long a new device may wait for approval.
@@ -162,6 +166,17 @@ impl ServerHandle {
 
     pub fn links(&self) -> net::Links {
         net::links(self.addr.port(), &self.access_key)
+    }
+
+    pub fn library(&self) -> Option<Arc<library::Library>> {
+        self.app.library.clone()
+    }
+
+    /// Trust a device token for this run (the host's own editor). Returns the editor URL.
+    pub fn editor_url(&self) -> String {
+        let token = new_access_key() + &new_access_key();
+        self.app.devices.lock().expect("devices lock").trust(&token, "host editor");
+        format!("http://127.0.0.1:{}/editor?k={}&t={}", self.addr.port(), self.access_key, token)
     }
 
     pub fn devices(&self) -> DeviceList {
@@ -233,6 +248,7 @@ pub async fn start(config: Config, out: Box<dyn OutputSink>) -> std::io::Result<
         clients: Arc::new(0.into()),
         devices: Arc::new(Mutex::new(Devices::new(config.require_approval, config.devices_file))),
         kick: broadcast::channel(16).0,
+        library: config.library.map(Arc::new),
     };
     let router = Router::new()
         .route("/ws", get(ws_upgrade))
@@ -449,6 +465,13 @@ async fn client(socket: WebSocket, app: App) {
                             if sink.send(encode(&ServerMsg::Pong { n })).await.is_err() { break }
                         }
                         Ok(ClientMsg::Hello { .. }) => {}
+                        Ok(ClientMsg::Test { output, delay_ms }) => {
+                            let _ = app.tx.send(Cmd::Test(TestCmd { output, delay_ms, value: None })).await;
+                        }
+                        Ok(m @ (ClientMsg::ListModules | ClientMsg::GetModule { .. } | ClientMsg::SaveModule { .. })) => {
+                            let reply = editor_request(&app, m).await;
+                            if sink.send(encode(&reply)).await.is_err() { break }
+                        }
                         Ok(m) => { if app.tx.send(Cmd::Client(conn, m)).await.is_err() { break } }
                         Err(e) => tracing::debug!("bad message from #{conn}: {e}"),
                     }
@@ -467,4 +490,36 @@ async fn client(socket: WebSocket, app: App) {
     app.clients.fetch_sub(1, Ordering::Relaxed);
     app.devices.lock().expect("devices lock").disconnected(&token);
     tracing::info!("device {device:?} disconnected (#{conn})");
+}
+
+/// Library requests from the editor. Answers only the asking connection.
+async fn editor_request(app: &App, msg: ClientMsg) -> ServerMsg {
+    let Some(lib) = app.library.clone() else {
+        return ServerMsg::Error { msg: "this host has no module library".into() };
+    };
+    let err = |e: library::LibraryError| ServerMsg::Error { msg: e.to_string() };
+    match msg {
+        ClientMsg::ListModules => ServerMsg::Modules { active: lib.active_id(), modules: lib.list() },
+        ClientMsg::GetModule { id } => match lib.get(&id) {
+            Ok(m) => ServerMsg::ModuleData { module: Box::new(m) },
+            Err(e) => err(e),
+        },
+        ClientMsg::SaveModule { module, activate } => {
+            let mut m = *module;
+            m.id = library::safe_id(&m.id);
+            if let Err(e) = lib.save(&m) {
+                return err(e);
+            }
+            if activate {
+                match lib.set_active(&m.id) {
+                    Ok(m) => {
+                        let _ = app.tx.send(Cmd::Load(Box::new(m))).await;
+                    }
+                    Err(e) => return err(e),
+                }
+            }
+            ServerMsg::Saved { id: m.id }
+        }
+        _ => ServerMsg::Error { msg: "unexpected request".into() },
+    }
 }

@@ -129,3 +129,51 @@ async fn new_device_waits_for_approval() {
     assert!(server.forget_device("abcdef"));
     assert_eq!(next_json(&mut ws).await["msg"], "denied");
 }
+
+#[tokio::test]
+async fn editor_saves_and_activates() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cfg = Config::new(0, "testkey-testkey-1234".into());
+    cfg.bind = "127.0.0.1:0".parse().unwrap();
+    cfg.require_approval = true;
+    cfg.library = Some(vfd_server::library::Library::open(dir.path()).unwrap());
+    let server = start(cfg, Box::new(Rec::default())).await.unwrap();
+
+    // the host's editor URL carries a token that skips approval
+    let url = server.editor_url();
+    let token = url.split("&t=").nth(1).unwrap().to_string();
+    let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{}/ws", server.addr)).await.unwrap();
+    let hello = serde_json::json!({"t":"hello","key":"testkey-testkey-1234","device":"editor","token":token});
+    ws.send(Message::text(hello.to_string())).await.unwrap();
+    let welcome = next_json(&mut ws).await;
+    assert_eq!(welcome["t"], "welcome");
+
+    let mut module = welcome["module"].clone();
+    module["id"] = "Mine!".into();
+    module["name"] = "Mine".into();
+    let save = serde_json::json!({"t":"save_module","module":module,"activate":true});
+    ws.send(Message::text(save.to_string())).await.unwrap();
+    let saved = loop {
+        let m = next_json(&mut ws).await;
+        if m["t"] == "saved" { break m }
+    };
+    assert_eq!(saved["id"], "mine");
+
+    ws.send(Message::text(r#"{"t":"list_modules"}"#)).await.unwrap();
+    let list = loop {
+        let m = next_json(&mut ws).await;
+        if m["t"] == "modules" { break m }
+    };
+    assert_eq!(list["active"], "mine");
+    assert_eq!(list["modules"].as_array().unwrap().len(), 2);
+
+    // a broken module is refused with a reason
+    let mut bad = module.clone();
+    bad["pages"] = serde_json::json!([]);
+    ws.send(Message::text(serde_json::json!({"t":"save_module","module":bad}).to_string())).await.unwrap();
+    let err = loop {
+        let m = next_json(&mut ws).await;
+        if m["t"] == "error" && m["msg"] != "reload" { break m }
+    };
+    assert!(err["msg"].as_str().unwrap().contains("pages"), "{err}");
+}

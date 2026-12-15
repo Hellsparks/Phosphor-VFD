@@ -4,7 +4,8 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::module::Module;
+use crate::module::{Module, ModuleInfo};
+use crate::output::Output;
 use crate::output::HatDir;
 
 /// Panel to host.
@@ -29,6 +30,22 @@ pub enum ClientMsg {
     Dir { id: String, dir: HatDir, down: bool },
     /// Latency probe; echoed as `pong`.
     Ping { n: u64 },
+    /// Editor: fire an output directly, optionally after a delay (bind helper).
+    Test {
+        output: Output,
+        #[serde(default)]
+        delay_ms: u32,
+    },
+    /// Editor: list the module library.
+    ListModules,
+    /// Editor: fetch one module to edit.
+    GetModule { id: String },
+    /// Editor: validate and store a module; `activate` also loads it on every panel.
+    SaveModule {
+        module: Box<Module>,
+        #[serde(default)]
+        activate: bool,
+    },
 }
 
 /// A control's shared value.
@@ -54,6 +71,9 @@ pub enum ServerMsg {
     /// Something was fired; panels show it in the log strip.
     Fired { label: String },
     Pong { n: u64 },
+    Modules { active: String, modules: Vec<ModuleInfo> },
+    ModuleData { module: Box<Module> },
+    Saved { id: String },
     /// Key was fine; waiting for someone to approve this device on the host.
     Pending { id: String },
     Error { msg: String },

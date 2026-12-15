@@ -63,6 +63,13 @@ async fn main() {
     }
 
     let mut config = Config::new(port, load_or_create_key());
+    match vfd_server::library::Library::open(&config_dir()) {
+        Ok(lib) => {
+            config.module = lib.active();
+            config.library = Some(lib);
+        }
+        Err(e) => eprintln!("module library unavailable: {e}"),
+    }
     if let Some(p) = module_path {
         let text = std::fs::read_to_string(&p).expect("read module");
         config.module = Module::from_json(&text).unwrap_or_else(|e| {
@@ -89,6 +96,7 @@ async fn main() {
         }
     }
     println!("  This PC:    http://localhost:{}/?k={}", server.addr.port(), server.access_key);
+    println!("  Editor:     {}", server.editor_url());
 
     let _ = tokio::signal::ctrl_c().await;
     println!("releasing outputs ...");
