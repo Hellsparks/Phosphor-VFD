@@ -1,0 +1,356 @@
+//! Phosphor VFD host server.
+//!
+//! [`start`] binds the HTTP server, spawns the engine task and returns a
+//! [`ServerHandle`]. The Tauri host and the `vfd-headless` binary both use it.
+
+pub mod engine;
+pub mod net;
+
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::State;
+use axum::http::{header, StatusCode, Uri};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Json, Router};
+use futures_util::{SinkExt, StreamExt};
+use rust_embed::RustEmbed;
+use tokio::sync::{broadcast, mpsc, oneshot};
+use vfd_core::protocol::{ClientMsg, ServerMsg, Value};
+use vfd_core::Module;
+use vfd_output::{Capabilities, OutputSink};
+
+use engine::{Effect, Engine, Line, Owner};
+
+pub const DEFAULT_PORT: u16 = 7766;
+pub const BUNDLED_MODULE: &str = include_str!("../../../modules/flight-deck.json");
+
+#[derive(RustEmbed)]
+#[folder = "../../panel/dist"]
+struct Panel;
+
+pub struct Config {
+    pub bind: SocketAddr,
+    pub access_key: String,
+    pub host_name: String,
+    pub module: Module,
+}
+
+impl Config {
+    pub fn new(port: u16, access_key: String) -> Self {
+        Config {
+            bind: SocketAddr::from(([0, 0, 0, 0], port)),
+            access_key,
+            host_name: host_name(),
+            module: Module::from_json(BUNDLED_MODULE).expect("bundled module is valid"),
+        }
+    }
+}
+
+pub fn host_name() -> String {
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .ok()
+        .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "phosphor-host".into())
+}
+
+/// Random URL-safe key, 20 characters (~100 bits).
+pub fn new_access_key() -> String {
+    const ALPHABET: &[u8] = b"abcdefghijkmnpqrstuvwxyz23456789";
+    let mut buf = [0u8; 20];
+    getrandom::fill(&mut buf).expect("OS random source");
+    buf.iter().map(|b| ALPHABET[(*b as usize) % ALPHABET.len()] as char).collect()
+}
+
+fn keys_match(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+enum Cmd {
+    Client(u64, ClientMsg),
+    Disconnect(u64),
+    Timer(Owner, Vec<Line>, bool),
+    Snapshot(oneshot::Sender<Snapshot>),
+    Load(Box<Module>),
+    Shutdown(oneshot::Sender<()>),
+}
+
+#[derive(Clone)]
+struct Snapshot {
+    module: Module,
+    state: HashMap<String, Value>,
+    output: String,
+    caps: Capabilities,
+}
+
+#[derive(Clone)]
+struct App {
+    tx: mpsc::Sender<Cmd>,
+    events: broadcast::Sender<ServerMsg>,
+    key: Arc<str>,
+    host: Arc<str>,
+    next_conn: Arc<std::sync::atomic::AtomicU64>,
+    clients: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+/// Running server. Dropping it does not stop the server; call [`ServerHandle::shutdown`].
+#[derive(Clone)]
+pub struct ServerHandle {
+    pub addr: SocketAddr,
+    pub access_key: String,
+    app: App,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Status {
+    pub host: String,
+    pub port: u16,
+    pub clients: usize,
+    pub module: String,
+    pub output: String,
+    pub joystick: Option<String>,
+    pub keyboard: Option<String>,
+    pub buttons: u8,
+}
+
+impl ServerHandle {
+    pub async fn status(&self) -> Option<Status> {
+        let (tx, rx) = oneshot::channel();
+        self.app.tx.send(Cmd::Snapshot(tx)).await.ok()?;
+        let s = rx.await.ok()?;
+        Some(Status {
+            host: self.app.host.to_string(),
+            port: self.addr.port(),
+            clients: self.app.clients.load(std::sync::atomic::Ordering::Relaxed),
+            module: s.module.name.clone(),
+            output: s.output,
+            joystick: s.caps.joystick,
+            keyboard: s.caps.keyboard,
+            buttons: s.caps.buttons,
+        })
+    }
+
+    pub fn links(&self) -> net::Links {
+        net::links(self.addr.port(), &self.access_key)
+    }
+
+    /// Replace the active module on every connected panel.
+    pub async fn load_module(&self, module: Module) {
+        let _ = self.app.tx.send(Cmd::Load(Box::new(module))).await;
+    }
+
+    /// Release every held output, then stop the engine.
+    pub async fn shutdown(&self) {
+        let (tx, rx) = oneshot::channel();
+        if self.app.tx.send(Cmd::Shutdown(tx)).await.is_ok() {
+            let _ = rx.await;
+        }
+    }
+}
+
+/// Bind and serve. Returns once the socket is listening.
+pub async fn start(config: Config, out: Box<dyn OutputSink>) -> std::io::Result<ServerHandle> {
+    let (tx, rx) = mpsc::channel(1024);
+    let (events, _) = broadcast::channel(256);
+    let engine = Engine::new(config.module, out);
+    tokio::spawn(run_engine(engine, rx, tx.clone(), events.clone()));
+
+    let app = App {
+        tx,
+        events,
+        key: config.access_key.clone().into(),
+        host: config.host_name.into(),
+        next_conn: Arc::new(1.into()),
+        clients: Arc::new(0.into()),
+    };
+    let router = Router::new()
+        .route("/ws", get(ws_upgrade))
+        .route("/api/info", get(info))
+        .fallback(static_file)
+        .with_state(app.clone());
+
+    let listener = tokio::net::TcpListener::bind(config.bind).await?;
+    let addr = listener.local_addr()?;
+    tokio::spawn(async move {
+        if let Err(e) = axum::serve(listener, router).await {
+            tracing::error!("server stopped: {e}");
+        }
+    });
+    tracing::info!("listening on {addr}");
+    Ok(ServerHandle { addr, access_key: config.access_key, app })
+}
+
+async fn run_engine(
+    mut engine: Engine,
+    mut rx: mpsc::Receiver<Cmd>,
+    tx: mpsc::Sender<Cmd>,
+    events: broadcast::Sender<ServerMsg>,
+) {
+    while let Some(cmd) = rx.recv().await {
+        let fx = match cmd {
+            Cmd::Client(conn, msg) => engine.handle(conn, msg),
+            Cmd::Disconnect(conn) => {
+                engine.disconnect(conn);
+                vec![]
+            }
+            Cmd::Timer(owner, lines, down) => {
+                engine.timer_fired(owner, lines, down);
+                vec![]
+            }
+            Cmd::Snapshot(reply) => {
+                let _ = reply.send(Snapshot {
+                    module: engine.module().clone(),
+                    state: engine.state().clone(),
+                    output: engine.output_name(),
+                    caps: engine.capabilities(),
+                });
+                vec![]
+            }
+            Cmd::Load(m) => {
+                engine.load(*m);
+                // Clients reload on this message and send a fresh hello.
+                vec![Effect::Broadcast(ServerMsg::Error { msg: "reload".into() })]
+            }
+            Cmd::Shutdown(done) => {
+                engine.release_all();
+                let _ = done.send(());
+                return;
+            }
+        };
+        for f in fx {
+            match f {
+                Effect::Broadcast(m) => {
+                    let _ = events.send(m);
+                }
+                Effect::After(delay, owner, lines, down) => {
+                    let tx = tx.clone();
+                    tokio::spawn(async move {
+                        tokio::time::sleep(delay).await;
+                        let _ = tx.send(Cmd::Timer(owner, lines, down)).await;
+                    });
+                }
+            }
+        }
+    }
+}
+
+async fn info(State(app): State<App>) -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "name": "phosphor-vfd",
+        "version": env!("CARGO_PKG_VERSION"),
+        "host": &*app.host,
+    }))
+}
+
+async fn static_file(uri: Uri) -> Response {
+    let path = uri.path().trim_start_matches('/');
+    let (file, path) = match Panel::get(path) {
+        Some(f) if !path.is_empty() => (f, path),
+        _ => match Panel::get("index.html") {
+            Some(f) => (f, "index.html"),
+            None => return StatusCode::NOT_FOUND.into_response(),
+        },
+    };
+    let mime = mime_guess::from_path(path).first_or_octet_stream();
+    let cache = if path == "index.html" || path == "sw.js" {
+        "no-cache"
+    } else {
+        "public, max-age=31536000, immutable"
+    };
+    (
+        [(header::CONTENT_TYPE, mime.as_ref().to_string()), (header::CACHE_CONTROL, cache.to_string())],
+        file.data.into_owned(),
+    )
+        .into_response()
+}
+
+async fn ws_upgrade(ws: WebSocketUpgrade, State(app): State<App>) -> Response {
+    ws.max_message_size(64 * 1024).on_upgrade(move |socket| client(socket, app))
+}
+
+fn encode(m: &ServerMsg) -> Message {
+    Message::Text(serde_json::to_string(m).expect("serialisable").into())
+}
+
+async fn client(socket: WebSocket, app: App) {
+    use std::sync::atomic::Ordering;
+    let (mut sink, mut stream) = socket.split();
+
+    // 1. hello with the access key, within 5 s
+    let hello = tokio::time::timeout(Duration::from_secs(5), stream.next()).await;
+    let device = match hello {
+        Ok(Some(Ok(Message::Text(t)))) => match serde_json::from_str::<ClientMsg>(&t) {
+            Ok(ClientMsg::Hello { key, device }) if keys_match(&key, &app.key) => device,
+            Ok(ClientMsg::Hello { .. }) => {
+                let _ = sink.send(encode(&ServerMsg::Error { msg: "bad key".into() })).await;
+                return;
+            }
+            _ => return,
+        },
+        _ => return,
+    };
+
+    let conn = app.next_conn.fetch_add(1, Ordering::Relaxed);
+    app.clients.fetch_add(1, Ordering::Relaxed);
+    tracing::info!("device {device:?} connected (#{conn})");
+
+    // 2. welcome with module and current state
+    let (tx, rx) = oneshot::channel();
+    if app.tx.send(Cmd::Snapshot(tx)).await.is_err() {
+        return;
+    }
+    let Ok(snap) = rx.await else { return };
+    let mut events = app.events.subscribe();
+    let welcome = ServerMsg::Welcome {
+        host: app.host.to_string(),
+        output: snap.output,
+        module: Box::new(snap.module),
+        state: snap.state,
+    };
+    if sink.send(encode(&welcome)).await.is_err() {
+        return;
+    }
+
+    // 3. pump both directions
+    loop {
+        tokio::select! {
+            incoming = stream.next() => {
+                let Some(Ok(msg)) = incoming else { break };
+                let text = match msg {
+                    Message::Text(t) => t,
+                    Message::Close(_) => break,
+                    _ => continue,
+                };
+                match serde_json::from_str::<ClientMsg>(&text) {
+                    Ok(ClientMsg::Ping { n }) => {
+                        if sink.send(encode(&ServerMsg::Pong { n })).await.is_err() { break }
+                    }
+                    Ok(ClientMsg::Hello { .. }) => {}
+                    Ok(m) => { if app.tx.send(Cmd::Client(conn, m)).await.is_err() { break } }
+                    Err(e) => tracing::debug!("bad message from #{conn}: {e}"),
+                }
+            }
+            ev = events.recv() => {
+                match ev {
+                    Ok(m) => if sink.send(encode(&m)).await.is_err() { break },
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(_) => break,
+                }
+            }
+        }
+    }
+    let _ = app.tx.send(Cmd::Disconnect(conn)).await;
+    app.clients.fetch_sub(1, Ordering::Relaxed);
+    tracing::info!("device {device:?} disconnected (#{conn})");
+}

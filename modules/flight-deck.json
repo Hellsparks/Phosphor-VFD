@@ -1,0 +1,669 @@
+{
+ "format": 2,
+ "id": "phosphor.flight-deck",
+ "name": "Flight Deck Mk II",
+ "author": "Phosphor VFD",
+ "version": "2.0.0",
+ "pages": [
+  {
+   "id": "flt",
+   "name": "Flight",
+   "short": "FLT",
+   "canvas": {
+    "w": 1120,
+    "h": 640
+   },
+   "controls": [
+    {
+     "id": "h_sys",
+     "kind": "label",
+     "label": "Systems",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 440,
+      "h": 20
+     }
+    },
+    {
+     "id": "h_thrust",
+     "kind": "label",
+     "label": "Thrust",
+     "rect": {
+      "x": 0,
+      "y": 350,
+      "w": 440,
+      "h": 20
+     }
+    },
+    {
+     "id": "h_pwr",
+     "kind": "label",
+     "label": "Power // Throttle",
+     "rect": {
+      "x": 462,
+      "y": 0,
+      "w": 330,
+      "h": 20
+     }
+    },
+    {
+     "id": "h_shd",
+     "kind": "label",
+     "label": "Shields",
+     "rect": {
+      "x": 814,
+      "y": 0,
+      "w": 306,
+      "h": 20
+     }
+    },
+    {
+     "id": "h_qt",
+     "kind": "label",
+     "label": "Quantum",
+     "rect": {
+      "x": 814,
+      "y": 240,
+      "w": 306,
+      "h": 20
+     }
+    },
+    {
+     "id": "h_modes",
+     "kind": "label",
+     "label": "Modes",
+     "rect": {
+      "x": 814,
+      "y": 350,
+      "w": 306,
+      "h": 20
+     }
+    },
+    {
+     "id": "power",
+     "kind": "toggle",
+     "label": "Power",
+     "rect": {
+      "x": 0,
+      "y": 28,
+      "w": 140,
+      "h": 96
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 1
+     },
+     "initial": 1
+    },
+    {
+     "id": "engines",
+     "kind": "toggle",
+     "label": "Engines",
+     "rect": {
+      "x": 150,
+      "y": 28,
+      "w": 140,
+      "h": 96
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 2
+     },
+     "initial": 1
+    },
+    {
+     "id": "shields",
+     "kind": "toggle",
+     "label": "Shields",
+     "rect": {
+      "x": 300,
+      "y": 28,
+      "w": 140,
+      "h": 96
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 3
+     },
+     "initial": 1
+    },
+    {
+     "id": "gear",
+     "kind": "toggle",
+     "label": "Gear",
+     "rect": {
+      "x": 0,
+      "y": 134,
+      "w": 140,
+      "h": 96
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 4
+     }
+    },
+    {
+     "id": "lights",
+     "kind": "toggle",
+     "label": "Lights",
+     "rect": {
+      "x": 150,
+      "y": 134,
+      "w": 140,
+      "h": 96
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 5
+     }
+    },
+    {
+     "id": "vtol",
+     "kind": "toggle",
+     "label": "VTOL",
+     "rect": {
+      "x": 300,
+      "y": 134,
+      "w": 140,
+      "h": 96
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 6
+     }
+    },
+    {
+     "id": "doors",
+     "kind": "toggle",
+     "label": "Doors",
+     "rect": {
+      "x": 0,
+      "y": 240,
+      "w": 140,
+      "h": 96
+     },
+     "output": {
+      "out": "keys",
+      "keys": [
+       "lalt",
+       "d"
+      ]
+     },
+     "latch": "pulse"
+    },
+    {
+     "id": "reqland",
+     "kind": "button",
+     "label": "Req Landing",
+     "rect": {
+      "x": 150,
+      "y": 240,
+      "w": 140,
+      "h": 96
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 8
+     }
+    },
+    {
+     "id": "lock",
+     "kind": "toggle",
+     "label": "Lock",
+     "rect": {
+      "x": 300,
+      "y": 240,
+      "w": 140,
+      "h": 96
+     },
+     "output": {
+      "out": "keys",
+      "keys": [
+       "lalt",
+       "k"
+      ]
+     },
+     "latch": "pulse"
+    },
+    {
+     "id": "boost",
+     "kind": "hold",
+     "label": "Boost",
+     "rect": {
+      "x": 0,
+      "y": 378,
+      "w": 215,
+      "h": 124
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 10
+     },
+     "accent": "warn"
+    },
+    {
+     "id": "brake",
+     "kind": "hold",
+     "label": "Space Brake",
+     "rect": {
+      "x": 225,
+      "y": 378,
+      "w": 215,
+      "h": 124
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 11
+     },
+     "accent": "warn"
+    },
+    {
+     "id": "thr",
+     "kind": "slider",
+     "label": "THR",
+     "rect": {
+      "x": 462,
+      "y": 28,
+      "w": 96,
+      "h": 600
+     },
+     "output": {
+      "out": "axis",
+      "axis": "z"
+     }
+    },
+    {
+     "id": "wpn",
+     "kind": "slider",
+     "label": "WPN",
+     "rect": {
+      "x": 578,
+      "y": 28,
+      "w": 64,
+      "h": 600
+     },
+     "output": {
+      "out": "axis",
+      "axis": "rx"
+     },
+     "initial": 0.33
+    },
+    {
+     "id": "eng",
+     "kind": "slider",
+     "label": "ENG",
+     "rect": {
+      "x": 652,
+      "y": 28,
+      "w": 64,
+      "h": 600
+     },
+     "output": {
+      "out": "axis",
+      "axis": "ry"
+     },
+     "initial": 0.33
+    },
+    {
+     "id": "shd",
+     "kind": "slider",
+     "label": "SHD",
+     "rect": {
+      "x": 726,
+      "y": 28,
+      "w": 64,
+      "h": 600
+     },
+     "output": {
+      "out": "axis",
+      "axis": "rz"
+     },
+     "initial": 0.34
+    },
+    {
+     "id": "shdir",
+     "kind": "dpad",
+     "label": "Shields",
+     "rect": {
+      "x": 814,
+      "y": 28,
+      "w": 306,
+      "h": 200
+     },
+     "dirs": {
+      "up": {
+       "out": "hat",
+       "dir": "up"
+      },
+      "down": {
+       "out": "hat",
+       "dir": "down"
+      },
+      "left": {
+       "out": "hat",
+       "dir": "left"
+      },
+      "right": {
+       "out": "hat",
+       "dir": "right"
+      }
+     }
+    },
+    {
+     "id": "spool",
+     "kind": "toggle",
+     "label": "Spool",
+     "rect": {
+      "x": 814,
+      "y": 268,
+      "w": 148,
+      "h": 72
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 14
+     }
+    },
+    {
+     "id": "qjump",
+     "kind": "hold",
+     "label": "Jump",
+     "rect": {
+      "x": 972,
+      "y": 268,
+      "w": 148,
+      "h": 72
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 15
+     },
+     "accent": "warn"
+    },
+    {
+     "id": "decoupled",
+     "kind": "rocker",
+     "label": "Decoupled",
+     "rect": {
+      "x": 814,
+      "y": 378,
+      "w": 306,
+      "h": 50
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 16
+     }
+    },
+    {
+     "id": "cruise",
+     "kind": "rocker",
+     "label": "Cruise",
+     "rect": {
+      "x": 814,
+      "y": 438,
+      "w": 306,
+      "h": 50
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 17
+     }
+    }
+   ],
+   "phone": {
+    "canvas": {
+     "w": 366,
+     "h": 640
+    },
+    "rects": {
+     "h_sys": {
+      "x": 0,
+      "y": 0,
+      "w": 366,
+      "h": 20
+     },
+     "power": {
+      "x": 0,
+      "y": 28,
+      "w": 114,
+      "h": 76
+     },
+     "engines": {
+      "x": 126,
+      "y": 28,
+      "w": 114,
+      "h": 76
+     },
+     "shields": {
+      "x": 252,
+      "y": 28,
+      "w": 114,
+      "h": 76
+     },
+     "gear": {
+      "x": 0,
+      "y": 112,
+      "w": 114,
+      "h": 76
+     },
+     "lights": {
+      "x": 126,
+      "y": 112,
+      "w": 114,
+      "h": 76
+     },
+     "vtol": {
+      "x": 252,
+      "y": 112,
+      "w": 114,
+      "h": 76
+     },
+     "h_thrust": {
+      "x": 0,
+      "y": 196,
+      "w": 366,
+      "h": 20
+     },
+     "boost": {
+      "x": 0,
+      "y": 224,
+      "w": 177,
+      "h": 80
+     },
+     "qjump": {
+      "x": 189,
+      "y": 224,
+      "w": 177,
+      "h": 80
+     },
+     "h_pwr": {
+      "x": 0,
+      "y": 316,
+      "w": 366,
+      "h": 20
+     },
+     "thr": {
+      "x": 0,
+      "y": 344,
+      "w": 90,
+      "h": 296
+     },
+     "wpn": {
+      "x": 100,
+      "y": 344,
+      "w": 76,
+      "h": 296
+     },
+     "eng": {
+      "x": 190,
+      "y": 344,
+      "w": 76,
+      "h": 296
+     },
+     "shd": {
+      "x": 280,
+      "y": 344,
+      "w": 76,
+      "h": 296
+     }
+    }
+   }
+  },
+  {
+   "id": "cbt",
+   "name": "Combat",
+   "short": "CBT",
+   "canvas": {
+    "w": 1120,
+    "h": 640
+   },
+   "controls": [
+    {
+     "id": "h_wpn",
+     "kind": "label",
+     "label": "Weapons",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 560,
+      "h": 20
+     }
+    },
+    {
+     "id": "h_def",
+     "kind": "label",
+     "label": "Defense",
+     "rect": {
+      "x": 580,
+      "y": 0,
+      "w": 540,
+      "h": 20
+     }
+    },
+    {
+     "id": "firemode",
+     "kind": "button",
+     "label": "Fire Mode",
+     "rect": {
+      "x": 0,
+      "y": 28,
+      "w": 180,
+      "h": 120
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 30
+     }
+    },
+    {
+     "id": "arm",
+     "kind": "toggle",
+     "label": "Missile Arm",
+     "rect": {
+      "x": 190,
+      "y": 28,
+      "w": 180,
+      "h": 120
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 31
+     }
+    },
+    {
+     "id": "launch",
+     "kind": "hold",
+     "label": "Launch",
+     "rect": {
+      "x": 380,
+      "y": 28,
+      "w": 180,
+      "h": 120
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 32
+     },
+     "accent": "warn"
+    },
+    {
+     "id": "gimbal",
+     "kind": "toggle",
+     "label": "Gimbal Lock",
+     "rect": {
+      "x": 0,
+      "y": 158,
+      "w": 180,
+      "h": 120
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 36
+     }
+    },
+    {
+     "id": "tgt_near",
+     "kind": "button",
+     "label": "Target Near",
+     "rect": {
+      "x": 190,
+      "y": 158,
+      "w": 180,
+      "h": 120
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 35
+     }
+    },
+    {
+     "id": "esp",
+     "kind": "toggle",
+     "label": "ESP",
+     "rect": {
+      "x": 380,
+      "y": 158,
+      "w": 180,
+      "h": 120
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 37
+     }
+    },
+    {
+     "id": "cm_flare",
+     "kind": "button",
+     "label": "Flare",
+     "rect": {
+      "x": 580,
+      "y": 28,
+      "w": 265,
+      "h": 120
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 33
+     }
+    },
+    {
+     "id": "cm_chaff",
+     "kind": "button",
+     "label": "Noise",
+     "rect": {
+      "x": 855,
+      "y": 28,
+      "w": 265,
+      "h": 120
+     },
+     "output": {
+      "out": "joy_button",
+      "button": 34
+     }
+    }
+   ]
+  }
+ ]
+}
