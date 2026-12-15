@@ -2,6 +2,8 @@
 
 ![Skins](https://raw.githubusercontent.com/Hellsparks/Phosphor-VFD/main/docs/images/skins.png)
 
+Try them all in the [live demo](https://hellsparks.github.io/Phosphor-VFD/) (skin picker in the top bar).
+
 Every module can pick a **skin** in the editor (MODULE section) or with `"skin"` in its JSON.
 
 | Skin | Look |

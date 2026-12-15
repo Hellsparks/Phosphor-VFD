@@ -1,0 +1,14 @@
+/* Demo site only: the bar above the panel. */
+body.demo #app { display: flex; flex-direction: column; }
+body.demo .demo-app { flex: 1; min-height: 0; }
+body.demo.sg .demo-app { display: flex; flex-direction: column; gap: 16px; }
+.demo-bar {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 6px 12px; background: #050707; border-bottom: 1px solid #1c2a27;
+  font: 400 12px 'Share Tech Mono', monospace; color: #6fa597; letter-spacing: 0.06em;
+}
+.demo-bar b { color: #4fe3c1; letter-spacing: 0.16em; font-weight: 400; }
+.demo-bar a { color: #9fb5af; text-decoration: none; padding: 2px 6px; border: 1px solid #2a3335; }
+.demo-bar a[data-on] { color: #03110d; background: #4fe3c1; border-color: #4fe3c1; }
+.demo-bar select { background: #0d1112; color: #d9fff4; border: 1px solid #2a3335; font: inherit; padding: 2px 4px; }
+@media (max-width: 700px) { .demo-bar span { display: none; } }
