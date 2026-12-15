@@ -34,6 +34,12 @@ One factory in `panel/src/controls/<kind>.ts`, one CSS file next to it imported 
 `vfd-core/src/module.rs` and `panel/src/types.ts`) and the engine in `vfd-server/src/engine.rs`.
 Add samples to `panel/src/styleguide.ts`. See `skills/phosphor-panels/SKILL.md`.
 
+## Demo site
+
+`npm run build:demo` in `panel/` builds the panel with a fake host in the page (`src/demo.ts`)
+into `panel/dist-demo`. `.github/workflows/demo.yml` publishes it to GitHub Pages on every push
+to `main` that touches the panel or modules.
+
 ## Joystick spike
 
 ```fish
