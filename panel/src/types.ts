@@ -11,7 +11,7 @@ export type Output =
   | { out: 'macro'; steps: { keys: string[]; hold_ms?: number; delay_ms?: number }[] }
   | { out: 'none' }
 
-export type ControlKind = 'button' | 'toggle' | 'hold' | 'rocker' | 'slider' | 'dpad' | 'knob' | 'stepper' | 'label'
+export type ControlKind = 'button' | 'toggle' | 'hold' | 'rocker' | 'slider' | 'dpad' | 'knob' | 'stepper' | 'lamp' | 'gauge' | 'label'
 
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Canvas { w: number; h: number }
@@ -26,7 +26,21 @@ export interface Control {
   latch?: 'latch' | 'pulse'
   initial?: number
   accent?: string
+  feedback?: Feedback
 }
+
+/** Binds a control to a game signal, e.g. {signal: 'gear', on: ['deployed'], busy: ['deploying']}. */
+export interface Feedback {
+  signal: string
+  on?: string[]
+  busy?: string[]
+  warn?: string[]
+  max?: number
+  unit?: string
+}
+
+/** A game value from telemetry. */
+export type Signal = boolean | number | string
 
 export interface Page {
   id: string
@@ -72,7 +86,17 @@ export interface ModuleInfo {
 }
 
 export type ServerMsg =
-  | { t: 'welcome'; host: string; output: string; module: Module; state: Record<string, Value> }
+  | {
+      t: 'welcome'
+      host: string
+      output: string
+      module: Module
+      state: Record<string, Value>
+      signals?: Record<string, Signal>
+      game?: string
+    }
+  | { t: 'signals'; values: Record<string, Signal>; gone?: string[] }
+  | { t: 'game'; state: string }
   | { t: 'module'; module: Module; state: Record<string, Value> }
   | { t: 'state'; id: string; value: Value }
   | { t: 'fired'; label: string }

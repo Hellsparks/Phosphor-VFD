@@ -1,11 +1,11 @@
 import { controls, resetLabelCounter } from '../controls'
 import { h } from '../dom'
 import type { Link, LinkState } from '../net'
-import type { Control, ControlKind, HatDir, Module, ModuleInfo, Output, Page, ServerMsg } from '../types'
+import type { Control, ControlKind, Feedback, HatDir, Module, ModuleInfo, Output, Page, ServerMsg, Signal } from '../types'
 import { outputLabel } from '../types'
 import {
-  AXES, BUILTIN_ID, DIRS, GRID, KINDS, clampRect, clone, defaultOutput, isAxisKind, newControl, nextFreeButton,
-  parseKeys, problems, snap, uniqueId, usesDirs,
+  AXES, BUILTIN_ID, DIRS, GRID, KINDS, KNOWN_SIGNALS, clampRect, clone, defaultFeedback, defaultOutput, isAxisKind,
+  isGameOnly, newControl, nextFreeButton, parseKeys, problems, snap, takesFeedback, uniqueId, usesDirs,
 } from './model'
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
@@ -60,7 +60,8 @@ export class Editor {
       this.linkText)
 
     this.stage.append(this.canvas)
-    this.root = h('div', { class: 'ed' }, bar, h('div', { class: 'ed-body' }, palette, this.stage, this.inspector))
+    this.root = h('div', { class: 'ed' }, bar, h('div', { class: 'ed-body' }, palette, this.stage, this.inspector), this.signalList)
+    this.renderSignalList()
     new ResizeObserver(() => this.fit()).observe(this.stage)
     this.stage.addEventListener('pointerdown', (e) => {
       if (e.target === this.stage || e.target === this.canvas) this.select(null)
@@ -83,7 +84,19 @@ export class Editor {
   onMessage(m: ServerMsg) {
     switch (m.t) {
       case 'welcome':
+        this.signals = m.signals ?? {}
+        this.gameState = m.game ?? 'off'
         if (!this.mod) this.load(m.module)
+        break
+      case 'signals': {
+        const fresh = Object.keys(m.values).some((k) => !(k in this.signals))
+        Object.assign(this.signals, m.values)
+        for (const k of m.gone ?? []) delete this.signals[k]
+        if (fresh) this.renderSignalList()
+        break
+      }
+      case 'game':
+        this.gameState = m.state
         break
       case 'modules':
         this.library = m.modules
@@ -102,6 +115,16 @@ export class Editor {
         this.flash(m.msg.toUpperCase(), true)
         break
     }
+  }
+
+  /** Latest game signals, for the picker and the canvas preview. */
+  private signals: Record<string, Signal> = {}
+  private gameState = 'off'
+  private signalList = h('datalist', { id: 'ed-signals' })
+
+  private renderSignalList() {
+    const names = [...new Set([...KNOWN_SIGNALS, ...Object.keys(this.signals)])].sort()
+    this.signalList.replaceChildren(...names.map((n) => h('option', { value: n })))
   }
 
   private flash(msg: string, warn = false) {
@@ -219,6 +242,7 @@ export class Editor {
     for (const c of p.controls) {
       const view = controls[c.kind](c, ctx)
       if (c.initial !== undefined && c.kind !== 'label') view.set?.(isAxisKind(c.kind) ? c.initial : c.initial >= 0.5)
+      if (c.feedback) view.signal?.(this.signals[c.feedback.signal])
       view.el.classList.add('ed-ctl')
       const item = h('div', { class: 'ed-item', 'data-id': c.id, 'data-sel': c.id === this.sel ? '1' : undefined })
       this.place(item, c)
@@ -467,7 +491,9 @@ export class Editor {
         rectField('x'), rectField('y'), rectField('w'), rectField('h')),
     ]
 
-    if (c.kind !== 'label') {
+    if (takesFeedback(c.kind)) out.push(...this.feedbackEditor(c))
+
+    if (c.kind !== 'label' && !isGameOnly(c.kind)) {
       out.push(h('div', { class: 'vfd-hd' }, 'OUTPUT', h('b', {}, '03')))
       if (usesDirs(c.kind)) {
         const dirs = c.kind === 'stepper' ? (['down', 'up'] as HatDir[]) : DIRS
@@ -510,6 +536,43 @@ export class Editor {
     return out
   }
 
+  /** GAME section: which signal the control shows, and how to read it. */
+  private feedbackEditor(c: Control): Node[] {
+    const fb: Feedback = c.feedback ?? { signal: '' }
+    const set = (patch: Partial<Feedback>) => {
+      const next = { ...fb, ...patch }
+      for (const k of ['on', 'busy', 'warn'] as const) if (!next[k]?.length) delete next[k]
+      if (!next.unit) delete next.unit
+      if (!next.max) delete next.max
+      c.feedback = next.signal.trim() ? next : isGameOnly(c.kind) ? { signal: '' } : undefined
+    }
+    const list = (v?: string[]) => (v ?? []).join(', ')
+    const parse = (v: string) => v.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
+    const sig = this.text(fb.signal, { list: 'ed-signals', placeholder: c.kind === 'gauge' ? 'fuel' : 'gear' })
+    const grid = h('div', { class: 'ed-grid' }, this.field('SIGNAL', sig, (v) => set({ signal: v.trim() }), true))
+    if (c.kind === 'gauge') {
+      grid.append(
+        this.field('FULL AT', this.num(fb.max ?? 1, 0, 1e9, 0.01), (v) => set({ max: +v > 0 ? +v : undefined })),
+        this.field('UNIT', this.text(fb.unit ?? '', { placeholder: '% or M/S' }), (v) => set({ unit: v.trim() || undefined })))
+    } else {
+      grid.append(
+        this.field('ON WHEN', this.text(list(fb.on), { placeholder: 'deployed' }), (v) => set({ on: parse(v) }), true),
+        this.field('BLINK WHEN', this.text(list(fb.busy), { placeholder: 'deploying, retracting' }), (v) => set({ busy: parse(v) }), true),
+        this.field('AMBER WHEN', this.text(list(fb.warn), { placeholder: 'critical' }), (v) => set({ warn: parse(v) }), true))
+    }
+    const now = fb.signal ? this.signals[fb.signal] : undefined
+    const live = this.gameState === 'off'
+      ? 'Game link is off on the host.'
+      : now === undefined ? `No value for this signal right now (game: ${this.gameState}).` : `Now: ${String(now)}`
+    return [
+      h('div', { class: 'vfd-hd' }, 'GAME', h('b', {}, 'SC')),
+      grid,
+      h('p', { class: 'ed-hint' }, c.kind === 'toggle' || c.kind === 'rocker'
+        ? 'With a signal the switch follows the game, and each flip sends one tap. Leave empty for a plain switch. ' + live
+        : 'Text values match by name, e.g. deployed. Empty ON WHEN means true, non-zero or any value but off. ' + live),
+    ]
+  }
+
   private rename(c: Control, v: string) {
     const id = v.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-')
     if (!id || id === c.id) return
@@ -534,6 +597,12 @@ export class Editor {
       if (!usesDirs(kind)) delete c.dirs
     }
     if (kind === 'toggle' || kind === 'rocker') c.latch ??= 'latch'
+    if (isGameOnly(kind)) {
+      Object.assign(c, defaultOutput(this.mod!, kind))
+      delete c.dirs
+      c.feedback ??= defaultFeedback(kind)
+    } else if (!takesFeedback(kind)) delete c.feedback
+    if (c.output.out === 'none' && !isGameOnly(kind) && kind !== 'label' && !usesDirs(kind)) Object.assign(c, defaultOutput(this.mod!, kind))
   }
 
   /** Output type + its fields. Axis-only for sliders and knobs, digital otherwise. */

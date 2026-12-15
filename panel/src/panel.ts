@@ -1,7 +1,7 @@
 import { controls, resetLabelCounter, type ControlView } from './controls'
 import { h } from './dom'
 import type { Link, LinkState } from './net'
-import type { Module, Page, Rect, ServerMsg, Value } from './types'
+import type { Module, Page, Rect, ServerMsg, Signal, Value } from './types'
 
 const LOG_LINES = 6
 
@@ -12,6 +12,10 @@ export class Panel {
   private state: Record<string, Value> = {}
   private pageIndex = 0
   private views = new Map<string, ControlView>()
+  /** Game signals from the host, and the views that show each one. */
+  private signals: Record<string, Signal> = {}
+  private watchers = new Map<string, ControlView[]>()
+  private gameText = h('span', { class: 'vfd-game', hidden: true })
   private stage = h('div', { class: 'vfd-stage' })
   private canvas = h('div', { class: 'vfd-canvas' })
   private topKeys = h('nav', { class: 'vfd-keys', 'aria-label': 'Pages' })
@@ -38,6 +42,7 @@ export class Panel {
       this.title,
       this.sub,
       h('span', { class: 'vfd-spacer' }),
+      this.gameText,
       this.outName,
       this.signal,
       this.linkText,
@@ -60,6 +65,8 @@ export class Panel {
         this.module = m.module
         this.state = m.state
         this.outName.textContent = m.output.toUpperCase()
+        this.signals = m.signals ?? {}
+        this.setGame(m.game ?? 'off')
         if (m.module.skin) this.root.dataset.skin = m.module.skin
         else delete this.root.dataset.skin
         this.pageIndex = Math.min(this.pageIndex, m.module.pages.length - 1)
@@ -82,6 +89,19 @@ export class Panel {
         this.state[m.id] = m.value
         this.views.get(m.id)?.set?.(m.value)
         break
+      case 'signals':
+        for (const [k, v] of Object.entries(m.values)) {
+          this.signals[k] = v
+          for (const view of this.watchers.get(k) ?? []) view.signal?.(v)
+        }
+        for (const k of m.gone ?? []) {
+          delete this.signals[k]
+          for (const view of this.watchers.get(k) ?? []) view.signal?.(undefined)
+        }
+        break
+      case 'game':
+        this.setGame(m.state)
+        break
       case 'fired':
         this.pushLog(m.label)
         break
@@ -92,6 +112,20 @@ export class Panel {
   }
 
   private pendingShown = false
+
+  /** Header tag for the Star Citizen link; hidden while telemetry is off. */
+  private setGame(state: string) {
+    this.root.dataset.game = state
+    this.gameText.hidden = state === 'off'
+    const text: Record<string, string> = {
+      live: 'SC LIVE',
+      mock: 'SC MOCK',
+      waiting: 'SC WAIT',
+      searching: 'SC ----',
+      'no-game': 'SC ----',
+    }
+    this.gameText.textContent = text[state] ?? 'SC ----'
+  }
 
   onLink(s: LinkState) {
     this.root.dataset.link = s
@@ -153,6 +187,7 @@ export class Panel {
     this.canvas.style.height = `${lay.canvas.h}px`
     this.canvas.replaceChildren()
     this.views.clear()
+    this.watchers.clear()
     resetLabelCounter()
     const ctx = { send: this.link.send.bind(this.link), haptic }
     for (const c of p.controls) {
@@ -163,6 +198,11 @@ export class Panel {
       const v = this.state[c.id]
       if (v !== undefined) view.set?.(v)
       this.views.set(c.id, view)
+      if (c.feedback) {
+        const sig = c.feedback.signal
+        this.watchers.set(sig, [...(this.watchers.get(sig) ?? []), view])
+        view.signal?.(this.signals[sig])
+      }
       this.canvas.append(view.el)
     }
     this.layout()
@@ -200,6 +240,7 @@ export class Panel {
       h('p', {}, `LATENCY  ${Math.round(this.link.rttMs)} MS`),
       h('p', {}, `SECURE   ${window.isSecureContext ? 'YES (HTTPS)' : 'NO (HTTP: no install, no wake lock)'}`),
       h('p', {}, `OUTPUT   ${this.outName.textContent}`),
+      h('p', {}, `GAME     ${(this.root.dataset.game ?? 'off').toUpperCase()} · ${Object.keys(this.signals).length} SIGNALS`),
     )
     this.overlay.hidden = false
   }

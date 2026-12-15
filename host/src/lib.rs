@@ -25,7 +25,9 @@ fn config_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
 /// Earlier builds kept their files in the Tauri app folder. Copy anything the
 /// shared folder does not have yet, so saved modules and approvals survive.
 fn migrate_old_dir(app: &AppHandle, dir: &std::path::Path) {
-    let Ok(old) = app.path().app_config_dir() else { return };
+    let Ok(old) = app.path().app_config_dir() else {
+        return;
+    };
     if old == dir || !old.exists() {
         return;
     }
@@ -62,7 +64,15 @@ fn load_or_create_key(dir: &PathBuf) -> String {
 
 #[tauri::command]
 async fn status(host: State<'_, Host>) -> Result<Status, String> {
-    host.server.status().await.ok_or_else(|| "server stopped".into())
+    host.server
+        .status()
+        .await
+        .ok_or_else(|| "server stopped".into())
+}
+
+#[tauri::command]
+fn telemetry(host: State<'_, Host>) -> vfd_telemetry::Status {
+    host.server.telemetry_status()
 }
 
 #[tauri::command]
@@ -121,7 +131,10 @@ async fn test_output(host: State<'_, Host>, cmd: TestCmd) -> Result<(), String> 
 
 #[tauri::command]
 async fn monitor(host: State<'_, Host>) -> Result<Monitor, String> {
-    host.server.monitor().await.ok_or_else(|| "server stopped".into())
+    host.server
+        .monitor()
+        .await
+        .ok_or_else(|| "server stopped".into())
 }
 
 #[tauri::command]
@@ -142,7 +155,10 @@ struct Modules {
 
 #[tauri::command]
 fn modules(host: State<'_, Host>) -> Modules {
-    Modules { active: host.library.active_id(), modules: host.library.list() }
+    Modules {
+        active: host.library.active_id(),
+        modules: host.library.list(),
+    }
 }
 
 /// Import a module file picked in the host window (bytes from a file input).
@@ -202,7 +218,9 @@ fn forget_device(host: State<'_, Host>, id: String) -> bool {
 /// Turning approval off is remembered in `<config>/open-mode`.
 #[tauri::command]
 fn set_require_approval(app: AppHandle, host: State<'_, Host>, on: bool) -> Result<(), String> {
-    let flag = config_dir(&app).map_err(|e| e.to_string())?.join("open-mode");
+    let flag = config_dir(&app)
+        .map_err(|e| e.to_string())?
+        .join("open-mode");
     if on {
         let _ = std::fs::remove_file(flag);
     } else {
@@ -214,7 +232,11 @@ fn set_require_approval(app: AppHandle, host: State<'_, Host>, on: bool) -> Resu
 
 #[tauri::command]
 fn local_url(host: State<'_, Host>) -> String {
-    format!("http://localhost:{}/?k={}", host.server.addr.port(), host.server.access_key)
+    format!(
+        "http://localhost:{}/?k={}",
+        host.server.addr.port(),
+        host.server.access_key
+    )
 }
 
 #[tauri::command]
@@ -222,7 +244,9 @@ fn open_url(app: AppHandle, url: String) -> Result<(), String> {
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         return Err("only http(s) links".into());
     }
-    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 fn show_main(app: &AppHandle) {
@@ -241,10 +265,13 @@ pub fn run() {
         .init();
 
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main(app)
+        }))
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             status,
+            telemetry,
             links,
             qr_svg,
             enable_tailscale_https,
@@ -269,7 +296,10 @@ pub fn run() {
             let dir = config_dir(app.handle())?;
             migrate_old_dir(app.handle(), &dir);
             let key = load_or_create_key(&dir);
-            let port = std::env::var("VFD_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_PORT);
+            let port = std::env::var("VFD_PORT")
+                .ok()
+                .and_then(|p| p.parse().ok())
+                .unwrap_or(DEFAULT_PORT);
             let out = if std::env::var_os("VFD_DRY_RUN").is_some() {
                 Box::new(vfd_output::LogSink::default()) as Box<dyn vfd_output::OutputSink>
             } else {
@@ -280,6 +310,7 @@ pub fn run() {
             config.module = library.active();
             config.require_approval = !dir.join("open-mode").exists();
             config.devices_file = Some(dir.join("devices.json"));
+            config.telemetry = Some(vfd_telemetry::Config::from_env(dir.join("sc-schema")));
             config.library = Some(Library::open(&dir)?);
             let server = tauri::async_runtime::block_on(vfd_server::start(config, out))?;
 
@@ -296,9 +327,18 @@ pub fn run() {
             app.manage(Host { server, library });
 
             let open = MenuItem::with_id(app, "open", "Show host window", true, None::<&str>)?;
-            let panel = MenuItem::with_id(app, "panel", "Open panel on this PC", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit (releases all outputs)", true, None::<&str>)?;
-            let menu = MenuBuilder::new(app).items(&[&open, &panel, &quit]).build()?;
+            let panel =
+                MenuItem::with_id(app, "panel", "Open panel on this PC", true, None::<&str>)?;
+            let quit = MenuItem::with_id(
+                app,
+                "quit",
+                "Quit (releases all outputs)",
+                true,
+                None::<&str>,
+            )?;
+            let menu = MenuBuilder::new(app)
+                .items(&[&open, &panel, &quit])
+                .build()?;
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().expect("bundle icon").clone())
                 .tooltip("Phosphor VFD")
@@ -307,7 +347,11 @@ pub fn run() {
                     "open" => show_main(app),
                     "panel" => {
                         let h = app.state::<Host>();
-                        let url = format!("http://localhost:{}/?k={}", h.server.addr.port(), h.server.access_key);
+                        let url = format!(
+                            "http://localhost:{}/?k={}",
+                            h.server.addr.port(),
+                            h.server.access_key
+                        );
                         let _ = app.opener().open_url(url, None::<&str>);
                     }
                     "quit" => app.exit(0),

@@ -75,6 +75,10 @@
   .vfd-signal[data-bars='3'] i:nth-child(-n + 3),
   .vfd-signal[data-bars='4'] i { background: var(--vfd-fg); }
   .vfd-bezel:is([data-link='lost'], [data-link='connecting']) .vfd-link { color: var(--vfd-warn); }
+  .vfd-game { font: 400 12px var(--vfd-mono); letter-spacing: 0.12em; color: var(--vfd-dim); padding: 1px 6px; border: 1px solid currentColor; }
+  .vfd-game[hidden] { display: none; }
+  .vfd-bezel:is([data-game='live'], [data-game='mock']) .vfd-game { color: var(--vfd-fg); }
+  .vfd-bezel[data-game='waiting'] .vfd-game { color: var(--vfd-warn); }
   .vfd-bezel[data-link='lost'] .vfd-stage { opacity: 0.35; filter: grayscale(1); }
 
   @media (max-width: 520px) {

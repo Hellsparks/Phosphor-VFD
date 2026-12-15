@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/vfd-core", "crates/vfd-output", "crates/vfd-server", "host"]
+members = ["crates/vfd-core", "crates/vfd-output", "crates/vfd-server", "crates/vfd-telemetry", "host"]
 
 [workspace.package]
 version = "0.2.0"
@@ -21,3 +21,4 @@ futures-util = "0.3"
 vfd-core = { path = "crates/vfd-core" }
 vfd-output = { path = "crates/vfd-output" }
 vfd-server = { path = "crates/vfd-server" }
+vfd-telemetry = { path = "crates/vfd-telemetry" }

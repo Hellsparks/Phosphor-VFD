@@ -80,8 +80,15 @@ pub struct Engine {
 
 fn lines_of(o: &Output) -> Vec<Line> {
     match o {
-        Output::JoyButton { device, button } => vec![Line::Joy { device: *device, button: *button }],
-        Output::Hat { device, hat, dir } => vec![Line::Hat { device: *device, hat: *hat, dir: *dir }],
+        Output::JoyButton { device, button } => vec![Line::Joy {
+            device: *device,
+            button: *button,
+        }],
+        Output::Hat { device, hat, dir } => vec![Line::Hat {
+            device: *device,
+            hat: *hat,
+            dir: *dir,
+        }],
         Output::Keys { keys } => keys.iter().copied().map(Line::Key).collect(),
         _ => vec![],
     }
@@ -89,7 +96,14 @@ fn lines_of(o: &Output) -> Vec<Line> {
 
 impl Engine {
     pub fn new(module: Module, out: Box<dyn OutputSink>) -> Self {
-        let mut e = Engine { module, out, state: HashMap::new(), holds: HashMap::new(), axes: BTreeMap::new(), next_timer: 1 };
+        let mut e = Engine {
+            module,
+            out,
+            state: HashMap::new(),
+            holds: HashMap::new(),
+            axes: BTreeMap::new(),
+            next_timer: 1,
+        };
         e.apply_initial_state();
         e
     }
@@ -127,7 +141,11 @@ impl Engine {
         let mut fx = Vec::new();
         let delay = Duration::from_millis(t.delay_ms.min(10_000) as u64);
         match &t.output {
-            Output::Axis { device, axis, invert } => match t.value {
+            Output::Axis {
+                device,
+                axis,
+                invert,
+            } => match t.value {
                 Some(v) if delay.is_zero() => {
                     let v = if *invert { 1.0 - v } else { v };
                     self.write_axis(*device, *axis, v);
@@ -138,7 +156,12 @@ impl Engine {
                     let steps = [0.5, 0.8, 1.0, 0.6, 0.2, 0.0, park];
                     for (i, v) in steps.into_iter().enumerate() {
                         let v = if *invert { 1.0 - v } else { v };
-                        fx.push(Effect::AxisAfter(delay + Duration::from_millis(80 * i as u64), *device, *axis, v));
+                        fx.push(Effect::AxisAfter(
+                            delay + Duration::from_millis(80 * i as u64),
+                            *device,
+                            *axis,
+                            v,
+                        ));
                     }
                 }
             },
@@ -167,7 +190,11 @@ impl Engine {
     }
 
     fn write_axis(&mut self, device: u8, axis: Axis, v: f32) {
-        let v = if v.is_finite() { v.clamp(0.0, 1.0) } else { return };
+        let v = if v.is_finite() {
+            v.clamp(0.0, 1.0)
+        } else {
+            return;
+        };
         self.axes.insert((device, axis), v);
         if let Err(e) = self.out.axis(device, axis, v) {
             tracing::warn!("axis {axis:?}: {e}");
@@ -237,7 +264,11 @@ impl Engine {
     /// Add or remove `owner` on each line, emitting only on 0<->1 transitions.
     fn hold(&mut self, owner: Owner, lines: &[Line], down: bool) {
         // Press in order, release in reverse, so modifiers wrap the key.
-        let ordered: Vec<Line> = if down { lines.to_vec() } else { lines.iter().rev().copied().collect() };
+        let ordered: Vec<Line> = if down {
+            lines.to_vec()
+        } else {
+            lines.iter().rev().copied().collect()
+        };
         for line in ordered {
             let owners = self.holds.entry(line).or_default();
             if down {
@@ -271,10 +302,20 @@ impl Engine {
         let t = self.timer();
         if delay.is_zero() {
             self.hold(t.clone(), &lines, true);
-            fx.push(Effect::After(Duration::from_millis(TAP_MS), t, lines, false));
+            fx.push(Effect::After(
+                Duration::from_millis(TAP_MS),
+                t,
+                lines,
+                false,
+            ));
         } else {
             fx.push(Effect::After(delay, t.clone(), lines.clone(), true));
-            fx.push(Effect::After(delay + Duration::from_millis(TAP_MS), t, lines, false));
+            fx.push(Effect::After(
+                delay + Duration::from_millis(TAP_MS),
+                t,
+                lines,
+                false,
+            ));
         }
     }
 
@@ -299,7 +340,12 @@ impl Engine {
     }
 
     fn set_axis(&mut self, c: &Control, v: f32) {
-        if let Output::Axis { device, axis, invert } = c.output {
+        if let Output::Axis {
+            device,
+            axis,
+            invert,
+        } = c.output
+        {
             let v = v.clamp(0.0, 1.0);
             self.write_axis(device, axis, if invert { 1.0 - v } else { v });
         }
@@ -307,9 +353,14 @@ impl Engine {
 
     fn fired(c: &Control, what: &str) -> Effect {
         Effect::Broadcast(ServerMsg::Fired {
-            label: format!("{} {} {}", c.output.short_label(), what, c.label.to_uppercase())
-                .trim()
-                .to_string(),
+            label: format!(
+                "{} {} {}",
+                c.output.short_label(),
+                what,
+                c.label.to_uppercase()
+            )
+            .trim()
+            .to_string(),
         })
     }
 
@@ -324,7 +375,9 @@ impl Engine {
             _ => return fx,
         };
         let Some(c) = self.module.control(&control_id).cloned() else {
-            fx.push(Effect::Broadcast(ServerMsg::Error { msg: format!("unknown control {control_id}") }));
+            fx.push(Effect::Broadcast(ServerMsg::Error {
+                msg: format!("unknown control {control_id}"),
+            }));
             return fx;
         };
         match (c.kind, msg) {
@@ -342,22 +395,38 @@ impl Engine {
             }
             (ControlKind::Toggle | ControlKind::Rocker, ClientMsg::Toggle { on, .. }) => {
                 let was = matches!(self.state.get(&c.id), Some(Value::On(true)));
-                if was == on {
+                // With game feedback the game owns the state, and the panel may
+                // know better than we do, so every flip is one tap.
+                let follows_game = c.feedback.is_some();
+                if was == on && !follows_game {
                     return fx;
                 }
                 self.state.insert(c.id.clone(), Value::On(on));
                 match c.latch {
-                    LatchMode::Latch => self.hold(Owner::Latch(c.id.clone()), &lines_of(&c.output), on),
+                    _ if follows_game => self.tap(lines_of(&c.output), Duration::ZERO, &mut fx),
+                    LatchMode::Latch => {
+                        self.hold(Owner::Latch(c.id.clone()), &lines_of(&c.output), on)
+                    }
                     LatchMode::Pulse => self.tap(lines_of(&c.output), Duration::ZERO, &mut fx),
                 }
-                fx.push(Effect::Broadcast(ServerMsg::State { id: c.id.clone(), value: Value::On(on) }));
+                fx.push(Effect::Broadcast(ServerMsg::State {
+                    id: c.id.clone(),
+                    value: Value::On(on),
+                }));
                 fx.push(Self::fired(&c, if on { "ON" } else { "OFF" }));
             }
             (ControlKind::Slider | ControlKind::Knob, ClientMsg::Axis { v, .. }) => {
-                let v = if v.is_finite() { v.clamp(0.0, 1.0) } else { return fx };
+                let v = if v.is_finite() {
+                    v.clamp(0.0, 1.0)
+                } else {
+                    return fx;
+                };
                 self.set_axis(&c, v);
                 self.state.insert(c.id.clone(), Value::Level(v));
-                fx.push(Effect::Broadcast(ServerMsg::State { id: c.id.clone(), value: Value::Level(v) }));
+                fx.push(Effect::Broadcast(ServerMsg::State {
+                    id: c.id.clone(),
+                    value: Value::Level(v),
+                }));
             }
             (ControlKind::Dpad | ControlKind::Stepper, ClientMsg::Dir { dir, down, .. }) => {
                 if let Some(o) = c.dirs.as_ref().and_then(|d| d.get(dir)) {
@@ -365,7 +434,8 @@ impl Engine {
                     self.hold(Owner::Conn(conn), &lines_of(&o), down);
                     if down {
                         fx.push(Effect::Broadcast(ServerMsg::Fired {
-                            label: format!("{} {:?} {}", o.short_label(), dir, c.label).to_uppercase(),
+                            label: format!("{} {:?} {}", o.short_label(), dir, c.label)
+                                .to_uppercase(),
                         }));
                     }
                 }
@@ -393,10 +463,16 @@ mod tests {
     }
     impl OutputSink for Rec {
         fn capabilities(&self) -> Capabilities {
-            Capabilities { backend: "rec".into(), ..Default::default() }
+            Capabilities {
+                backend: "rec".into(),
+                ..Default::default()
+            }
         }
         fn button(&mut self, d: u8, b: u8, down: bool) -> Result<()> {
-            self.0.lock().unwrap().push(format!("j{d}b{b}{}", if down { "+" } else { "-" }));
+            self.0
+                .lock()
+                .unwrap()
+                .push(format!("j{d}b{b}{}", if down { "+" } else { "-" }));
             Ok(())
         }
         fn axis(&mut self, d: u8, a: Axis, v: f32) -> Result<()> {
@@ -408,7 +484,10 @@ mod tests {
             Ok(())
         }
         fn key(&mut self, k: Key, down: bool) -> Result<()> {
-            self.0.lock().unwrap().push(format!("{}{}", k.name(), if down { "+" } else { "-" }));
+            self.0
+                .lock()
+                .unwrap()
+                .push(format!("{}{}", k.name(), if down { "+" } else { "-" }));
             Ok(())
         }
     }
@@ -448,7 +527,13 @@ mod tests {
     #[test]
     fn button_taps() {
         let (mut e, rec) = engine();
-        let fx = e.handle(1, ClientMsg::Press { id: "reqland".into(), down: true });
+        let fx = e.handle(
+            1,
+            ClientMsg::Press {
+                id: "reqland".into(),
+                down: true,
+            },
+        );
         assert_eq!(rec.take(), vec!["j1b8+"]);
         run_timers(&mut e, fx);
         assert_eq!(rec.take(), vec!["j1b8-"]);
@@ -457,19 +542,56 @@ mod tests {
     #[test]
     fn hold_is_refcounted_across_devices() {
         let (mut e, rec) = engine();
-        e.handle(1, ClientMsg::Press { id: "boost".into(), down: true });
-        e.handle(2, ClientMsg::Press { id: "boost".into(), down: true });
-        e.handle(1, ClientMsg::Press { id: "boost".into(), down: false });
+        e.handle(
+            1,
+            ClientMsg::Press {
+                id: "boost".into(),
+                down: true,
+            },
+        );
+        e.handle(
+            2,
+            ClientMsg::Press {
+                id: "boost".into(),
+                down: true,
+            },
+        );
+        e.handle(
+            1,
+            ClientMsg::Press {
+                id: "boost".into(),
+                down: false,
+            },
+        );
         assert_eq!(rec.take(), vec!["j1b10+"]);
-        e.handle(2, ClientMsg::Press { id: "boost".into(), down: false });
+        e.handle(
+            2,
+            ClientMsg::Press {
+                id: "boost".into(),
+                down: false,
+            },
+        );
         assert_eq!(rec.take(), vec!["j1b10-"]);
     }
 
     #[test]
     fn disconnect_releases_holds() {
         let (mut e, rec) = engine();
-        e.handle(7, ClientMsg::Press { id: "boost".into(), down: true });
-        e.handle(7, ClientMsg::Dir { id: "shdir".into(), dir: HatDir::Up, down: true });
+        e.handle(
+            7,
+            ClientMsg::Press {
+                id: "boost".into(),
+                down: true,
+            },
+        );
+        e.handle(
+            7,
+            ClientMsg::Dir {
+                id: "shdir".into(),
+                dir: HatDir::Up,
+                down: true,
+            },
+        );
         rec.take();
         e.disconnect(7);
         let ev = rec.take();
@@ -480,18 +602,54 @@ mod tests {
     #[test]
     fn latch_toggle_holds_until_off_and_survives_disconnect() {
         let (mut e, rec) = engine();
-        e.handle(1, ClientMsg::Toggle { id: "gear".into(), on: true });
-        assert_eq!(rec.take(), vec!["j1b4+"]);
+        e.handle(
+            1,
+            ClientMsg::Toggle {
+                id: "gimbal".into(),
+                on: true,
+            },
+        );
+        assert_eq!(rec.take(), vec!["j1b36+"]);
         e.disconnect(1);
         assert!(rec.take().is_empty());
-        e.handle(2, ClientMsg::Toggle { id: "gear".into(), on: false });
-        assert_eq!(rec.take(), vec!["j1b4-"]);
+        e.handle(
+            2,
+            ClientMsg::Toggle {
+                id: "gimbal".into(),
+                on: false,
+            },
+        );
+        assert_eq!(rec.take(), vec!["j1b36-"]);
+    }
+
+    #[test]
+    fn game_toggle_taps_every_flip() {
+        // gear follows the game: each flip is one tap, even a repeat
+        let (mut e, rec) = engine();
+        for on in [true, true, false] {
+            let fx = e.handle(
+                1,
+                ClientMsg::Toggle {
+                    id: "gear".into(),
+                    on,
+                },
+            );
+            assert_eq!(rec.take(), vec!["j1b4+"]);
+            run_timers(&mut e, fx);
+            assert_eq!(rec.take(), vec!["j1b4-"]);
+        }
     }
 
     #[test]
     fn pulse_toggle_with_modifier_taps_in_order() {
         let (mut e, rec) = engine();
-        let fx = e.handle(1, ClientMsg::Toggle { id: "doors".into(), on: true });
+        let fx = e.handle(
+            1,
+            ClientMsg::Toggle {
+                id: "doors".into(),
+                on: true,
+            },
+        );
         assert_eq!(rec.take(), vec!["lalt+", "d+"]);
         run_timers(&mut e, fx);
         assert_eq!(rec.take(), vec!["d-", "lalt-"]);
@@ -501,23 +659,50 @@ mod tests {
     #[test]
     fn slider_sets_axis_and_broadcasts() {
         let (mut e, rec) = engine();
-        let fx = e.handle(1, ClientMsg::Axis { id: "thr".into(), v: 0.72 });
+        let fx = e.handle(
+            1,
+            ClientMsg::Axis {
+                id: "thr".into(),
+                v: 0.72,
+            },
+        );
         assert_eq!(rec.take(), vec!["j1Z=0.72"]);
-        assert!(fx.iter().any(|f| matches!(f, Effect::Broadcast(ServerMsg::State { .. }))));
-        e.handle(1, ClientMsg::Axis { id: "thr".into(), v: f32::NAN });
+        assert!(fx
+            .iter()
+            .any(|f| matches!(f, Effect::Broadcast(ServerMsg::State { .. }))));
+        e.handle(
+            1,
+            ClientMsg::Axis {
+                id: "thr".into(),
+                v: f32::NAN,
+            },
+        );
         assert!(rec.take().is_empty());
     }
 
     #[test]
     fn test_tap_with_delay_and_monitor() {
         let (mut e, rec) = engine();
-        let fx = e.test(TestCmd { output: Output::JoyButton { device: 1, button: 40 }, delay_ms: 3000, value: None });
+        let fx = e.test(TestCmd {
+            output: Output::JoyButton {
+                device: 1,
+                button: 40,
+            },
+            delay_ms: 3000,
+            value: None,
+        });
         assert!(rec.take().is_empty(), "nothing fires before the delay");
-        let downs: Vec<_> = fx.iter().filter(|f| matches!(f, Effect::After(_, _, _, true))).collect();
+        let downs: Vec<_> = fx
+            .iter()
+            .filter(|f| matches!(f, Effect::After(_, _, _, true)))
+            .collect();
         assert!(matches!(downs[0], Effect::After(d, ..) if *d == Duration::from_secs(3)));
         let mut timers: Vec<_> = fx
             .into_iter()
-            .filter_map(|f| match f { Effect::After(d, o, l, down) => Some((d, o, l, down)), _ => None })
+            .filter_map(|f| match f {
+                Effect::After(d, o, l, down) => Some((d, o, l, down)),
+                _ => None,
+            })
             .collect();
         timers.sort_by_key(|t| t.0);
         let (_, o, l, down) = timers.remove(0);
@@ -532,10 +717,29 @@ mod tests {
     #[test]
     fn test_axis_sweeps_and_sets() {
         let (mut e, rec) = engine();
-        let fx = e.test(TestCmd { output: Output::Axis { device: 1, axis: Axis::Rx, invert: false }, delay_ms: 0, value: None });
-        let sweeps = fx.iter().filter(|f| matches!(f, Effect::AxisAfter(..))).count();
+        let fx = e.test(TestCmd {
+            output: Output::Axis {
+                device: 1,
+                axis: Axis::Rx,
+                invert: false,
+            },
+            delay_ms: 0,
+            value: None,
+        });
+        let sweeps = fx
+            .iter()
+            .filter(|f| matches!(f, Effect::AxisAfter(..)))
+            .count();
         assert!(sweeps >= 5);
-        e.test(TestCmd { output: Output::Axis { device: 1, axis: Axis::Rx, invert: false }, delay_ms: 0, value: Some(0.25) });
+        e.test(TestCmd {
+            output: Output::Axis {
+                device: 1,
+                axis: Axis::Rx,
+                invert: false,
+            },
+            delay_ms: 0,
+            value: Some(0.25),
+        });
         assert_eq!(rec.take(), vec!["j1Rx=0.25"]);
         assert!(e.monitor().axes.contains(&(1, Axis::Rx, 0.25)));
     }
@@ -543,7 +747,13 @@ mod tests {
     #[test]
     fn wrong_message_kind_is_ignored() {
         let (mut e, rec) = engine();
-        e.handle(1, ClientMsg::Axis { id: "gear".into(), v: 1.0 });
+        e.handle(
+            1,
+            ClientMsg::Axis {
+                id: "gear".into(),
+                v: 1.0,
+            },
+        );
         assert!(rec.take().is_empty());
     }
 }

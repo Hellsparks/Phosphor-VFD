@@ -25,10 +25,22 @@ pub struct KeyDef {
 
 macro_rules! k {
     ($name:literal, $label:literal, $linux:expr, $scan:expr) => {
-        KeyDef { name: $name, label: $label, linux: $linux, scan: $scan, extended: false }
+        KeyDef {
+            name: $name,
+            label: $label,
+            linux: $linux,
+            scan: $scan,
+            extended: false,
+        }
     };
     ($name:literal, $label:literal, $linux:expr, $scan:expr, ext) => {
-        KeyDef { name: $name, label: $label, linux: $linux, scan: $scan, extended: true }
+        KeyDef {
+            name: $name,
+            label: $label,
+            linux: $linux,
+            scan: $scan,
+            extended: true,
+        }
     };
 }
 
@@ -249,7 +261,11 @@ mod tests {
     fn windows_scancodes_are_unique() {
         let mut seen = HashSet::new();
         for k in KEYS {
-            assert!(seen.insert((k.scan, k.extended)), "duplicate scancode for {}", k.name);
+            assert!(
+                seen.insert((k.scan, k.extended)),
+                "duplicate scancode for {}",
+                k.name
+            );
         }
     }
 
@@ -260,7 +276,10 @@ mod tests {
         assert!(Key::parse("up").unwrap().win_extended());
         assert!(Key::parse("hyper").is_none());
         for (alias, target) in ALIASES {
-            assert!(Key::parse(alias).is_some(), "alias {alias} -> {target} broken");
+            assert!(
+                Key::parse(alias).is_some(),
+                "alias {alias} -> {target} broken"
+            );
         }
     }
 }

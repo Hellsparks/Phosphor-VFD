@@ -55,7 +55,10 @@ pub struct Devices {
 }
 
 fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 /// Public id for a token: enough to tell devices apart, useless to connect with.
@@ -65,7 +68,11 @@ pub fn short_id(token: &str) -> String {
 
 fn clean_name(name: &str) -> String {
     let n: String = name.chars().filter(|c| !c.is_control()).take(40).collect();
-    if n.trim().is_empty() { "device".into() } else { n.trim().to_string() }
+    if n.trim().is_empty() {
+        "device".into()
+    } else {
+        n.trim().to_string()
+    }
 }
 
 impl Devices {
@@ -119,7 +126,12 @@ impl Devices {
     /// Approve a token for this run only (the host's own editor window).
     pub fn trust(&mut self, token: &str, name: &str) {
         if !self.approved.iter().any(|d| d.token == token) {
-            self.session.push(DeviceRecord { token: token.into(), name: name.into(), approved_at: now(), last_seen: now() });
+            self.session.push(DeviceRecord {
+                token: token.into(),
+                name: name.into(),
+                approved_at: now(),
+                last_seen: now(),
+            });
         }
     }
 
@@ -139,7 +151,10 @@ impl Devices {
             return Admission::Allowed;
         }
         let (tx, rx) = oneshot::channel();
-        let entry = self.pending.entry(token.to_string()).or_insert_with(|| (name.clone(), now(), Vec::new()));
+        let entry = self
+            .pending
+            .entry(token.to_string())
+            .or_insert_with(|| (name.clone(), now(), Vec::new()));
         entry.0 = name;
         entry.2.push(tx);
         self.bump();
@@ -165,7 +180,12 @@ impl Devices {
         let (name, _, waiters) = self.pending.remove(&token).expect("present");
         if approve {
             let t = now();
-            self.approved.push(DeviceRecord { token, name, approved_at: t, last_seen: t });
+            self.approved.push(DeviceRecord {
+                token,
+                name,
+                approved_at: t,
+                last_seen: t,
+            });
             self.save();
         }
         for w in waiters {
@@ -177,7 +197,10 @@ impl Devices {
 
     /// Remove an approved device. Returns its token so live connections can be closed.
     pub fn forget(&mut self, id: &str) -> Option<String> {
-        let pos = self.approved.iter().position(|d| short_id(&d.token) == id)?;
+        let pos = self
+            .approved
+            .iter()
+            .position(|d| short_id(&d.token) == id)?;
         let d = self.approved.remove(pos);
         self.save();
         Some(d.token)
@@ -220,7 +243,11 @@ impl Devices {
                 online: true,
             })
             .collect();
-        DeviceList { require_approval: self.require, approved, pending }
+        DeviceList {
+            require_approval: self.require,
+            approved,
+            pending,
+        }
     }
 }
 
@@ -233,19 +260,26 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("devices.json");
         let mut d = Devices::new(true, Some(path.clone()));
-        let Admission::Wait(mut rx) = d.admit("tok-abcdef-123", "ipad") else { panic!("should wait") };
+        let Admission::Wait(mut rx) = d.admit("tok-abcdef-123", "ipad") else {
+            panic!("should wait")
+        };
         assert_eq!(d.list().pending.len(), 1);
         assert!(d.decide("tok-ab", true));
         assert_eq!(rx.try_recv(), Ok(true));
         let mut d = Devices::new(true, Some(path));
-        assert!(matches!(d.admit("tok-abcdef-123", "ipad"), Admission::Allowed));
+        assert!(matches!(
+            d.admit("tok-abcdef-123", "ipad"),
+            Admission::Allowed
+        ));
         assert_eq!(d.list().approved[0].name, "ipad");
     }
 
     #[test]
     fn deny_and_forget() {
         let mut d = Devices::new(true, None);
-        let Admission::Wait(mut rx) = d.admit("zzzzzz-1", "phone") else { panic!() };
+        let Admission::Wait(mut rx) = d.admit("zzzzzz-1", "phone") else {
+            panic!()
+        };
         d.decide("zzzzzz", false);
         assert_eq!(rx.try_recv(), Ok(false));
         assert!(matches!(d.admit("zzzzzz-1", "phone"), Admission::Wait(_)));

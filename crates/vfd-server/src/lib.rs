@@ -5,6 +5,7 @@
 
 pub mod devices;
 pub mod engine;
+pub mod game;
 pub mod library;
 pub mod net;
 
@@ -48,6 +49,8 @@ pub struct Config {
     pub devices_file: Option<std::path::PathBuf>,
     /// Module library for the editor. `None` disables saving.
     pub library: Option<library::Library>,
+    /// Star Citizen telemetry. `None` keeps it off.
+    pub telemetry: Option<vfd_telemetry::Config>,
 }
 
 impl Config {
@@ -60,6 +63,7 @@ impl Config {
             require_approval: false,
             devices_file: None,
             library: None,
+            telemetry: None,
         }
     }
 }
@@ -79,7 +83,9 @@ pub fn new_access_key() -> String {
     const ALPHABET: &[u8] = b"abcdefghijkmnpqrstuvwxyz23456789";
     let mut buf = [0u8; 20];
     getrandom::fill(&mut buf).expect("OS random source");
-    buf.iter().map(|b| ALPHABET[(*b as usize) % ALPHABET.len()] as char).collect()
+    buf.iter()
+        .map(|b| ALPHABET[(*b as usize) % ALPHABET.len()] as char)
+        .collect()
 }
 
 fn keys_match(a: &str, b: &str) -> bool {
@@ -122,6 +128,7 @@ struct App {
     /// Device tokens whose connections must close (forgotten devices).
     kick: broadcast::Sender<String>,
     library: Option<Arc<library::Library>>,
+    game: Arc<Mutex<game::Game>>,
 }
 
 /// How long a new device may wait for approval.
@@ -168,6 +175,30 @@ impl ServerHandle {
         net::links(self.addr.port(), &self.access_key)
     }
 
+    /// Telemetry link state and a hint for the host window.
+    pub fn telemetry_status(&self) -> vfd_telemetry::Status {
+        let g = self.app.game.lock().expect("game lock");
+        g.status.clone().unwrap_or(vfd_telemetry::Status {
+            state: "off".into(),
+            detail: "Telemetry is switched off.".into(),
+        })
+    }
+
+    /// Current game signals, for the editor's signal picker.
+    pub fn signal_names(&self) -> Vec<String> {
+        let mut v: Vec<String> = self
+            .app
+            .game
+            .lock()
+            .expect("game lock")
+            .signals
+            .keys()
+            .cloned()
+            .collect();
+        v.sort();
+        v
+    }
+
     pub fn library(&self) -> Option<Arc<library::Library>> {
         self.app.library.clone()
     }
@@ -175,8 +206,17 @@ impl ServerHandle {
     /// Trust a device token for this run (the host's own editor). Returns the editor URL.
     pub fn editor_url(&self) -> String {
         let token = new_access_key() + &new_access_key();
-        self.app.devices.lock().expect("devices lock").trust(&token, "host editor");
-        format!("http://127.0.0.1:{}/editor?k={}&t={}", self.addr.port(), self.access_key, token)
+        self.app
+            .devices
+            .lock()
+            .expect("devices lock")
+            .trust(&token, "host editor");
+        format!(
+            "http://127.0.0.1:{}/editor?k={}&t={}",
+            self.addr.port(),
+            self.access_key,
+            token
+        )
     }
 
     pub fn devices(&self) -> DeviceList {
@@ -185,7 +225,11 @@ impl ServerHandle {
 
     /// Approve or deny a waiting device by its short id.
     pub fn decide_device(&self, id: &str, approve: bool) -> bool {
-        self.app.devices.lock().expect("devices lock").decide(id, approve)
+        self.app
+            .devices
+            .lock()
+            .expect("devices lock")
+            .decide(id, approve)
     }
 
     /// Remove an approved device and close its connections.
@@ -198,12 +242,20 @@ impl ServerHandle {
     }
 
     pub fn set_require_approval(&self, on: bool) {
-        self.app.devices.lock().expect("devices lock").set_require(on);
+        self.app
+            .devices
+            .lock()
+            .expect("devices lock")
+            .set_require(on);
     }
 
     /// Fires whenever the number of devices waiting for approval changes.
     pub fn watch_pending(&self) -> tokio::sync::watch::Receiver<usize> {
-        self.app.devices.lock().expect("devices lock").watch_pending()
+        self.app
+            .devices
+            .lock()
+            .expect("devices lock")
+            .watch_pending()
     }
 
     /// Fire an output from the host's test page.
@@ -236,8 +288,23 @@ impl ServerHandle {
 pub async fn start(config: Config, out: Box<dyn OutputSink>) -> std::io::Result<ServerHandle> {
     let (tx, rx) = mpsc::channel(1024);
     let (events, _) = broadcast::channel(256);
+    let game = Arc::new(Mutex::new(game::Game::default()));
+    game.lock().expect("game lock").watch(&config.module);
+    if let Some(t) = config.telemetry {
+        tokio::spawn(game::run(
+            vfd_telemetry::spawn(t),
+            game.clone(),
+            events.clone(),
+        ));
+    }
     let engine = Engine::new(config.module, out);
-    tokio::spawn(run_engine(engine, rx, tx.clone(), events.clone()));
+    tokio::spawn(run_engine(
+        engine,
+        rx,
+        tx.clone(),
+        events.clone(),
+        game.clone(),
+    ));
 
     let app = App {
         tx,
@@ -246,9 +313,13 @@ pub async fn start(config: Config, out: Box<dyn OutputSink>) -> std::io::Result<
         host: config.host_name.into(),
         next_conn: Arc::new(1.into()),
         clients: Arc::new(0.into()),
-        devices: Arc::new(Mutex::new(Devices::new(config.require_approval, config.devices_file))),
+        devices: Arc::new(Mutex::new(Devices::new(
+            config.require_approval,
+            config.devices_file,
+        ))),
         kick: broadcast::channel(16).0,
         library: config.library.map(Arc::new),
+        game,
     };
     let router = Router::new()
         .route("/ws", get(ws_upgrade))
@@ -264,7 +335,11 @@ pub async fn start(config: Config, out: Box<dyn OutputSink>) -> std::io::Result<
         }
     });
     tracing::info!("listening on {addr}");
-    Ok(ServerHandle { addr, access_key: config.access_key, app })
+    Ok(ServerHandle {
+        addr,
+        access_key: config.access_key,
+        app,
+    })
 }
 
 async fn run_engine(
@@ -272,6 +347,7 @@ async fn run_engine(
     mut rx: mpsc::Receiver<Cmd>,
     tx: mpsc::Sender<Cmd>,
     events: broadcast::Sender<ServerMsg>,
+    game: Arc<Mutex<game::Game>>,
 ) {
     while let Some(cmd) = rx.recv().await {
         let fx = match cmd {
@@ -304,6 +380,7 @@ async fn run_engine(
             }
             Cmd::Load(m) => {
                 engine.load(*m);
+                game.lock().expect("game lock").watch(engine.module());
                 vec![Effect::Broadcast(ServerMsg::Module {
                     module: Box::new(engine.module().clone()),
                     state: engine.state().clone(),
@@ -363,14 +440,18 @@ async fn static_file(uri: Uri) -> Response {
         "public, max-age=31536000, immutable"
     };
     (
-        [(header::CONTENT_TYPE, mime.as_ref().to_string()), (header::CACHE_CONTROL, cache.to_string())],
+        [
+            (header::CONTENT_TYPE, mime.as_ref().to_string()),
+            (header::CACHE_CONTROL, cache.to_string()),
+        ],
         file.data.into_owned(),
     )
         .into_response()
 }
 
 async fn ws_upgrade(ws: WebSocketUpgrade, State(app): State<App>) -> Response {
-    ws.max_message_size(64 * 1024).on_upgrade(move |socket| client(socket, app))
+    ws.max_message_size(64 * 1024)
+        .on_upgrade(move |socket| client(socket, app))
 }
 
 fn encode(m: &ServerMsg) -> Message {
@@ -385,9 +466,15 @@ async fn client(socket: WebSocket, app: App) {
     let hello = tokio::time::timeout(Duration::from_secs(5), stream.next()).await;
     let (device, token) = match hello {
         Ok(Some(Ok(Message::Text(t)))) => match serde_json::from_str::<ClientMsg>(&t) {
-            Ok(ClientMsg::Hello { key, device, token }) if keys_match(&key, &app.key) => (device, token),
+            Ok(ClientMsg::Hello { key, device, token }) if keys_match(&key, &app.key) => {
+                (device, token)
+            }
             Ok(ClientMsg::Hello { .. }) => {
-                let _ = sink.send(encode(&ServerMsg::Error { msg: "bad key".into() })).await;
+                let _ = sink
+                    .send(encode(&ServerMsg::Error {
+                        msg: "bad key".into(),
+                    }))
+                    .await;
                 return;
             }
             _ => return,
@@ -395,12 +482,20 @@ async fn client(socket: WebSocket, app: App) {
         _ => return,
     };
     if token.len() < 16 || token.len() > 128 {
-        let _ = sink.send(encode(&ServerMsg::Error { msg: "update panel".into() })).await;
+        let _ = sink
+            .send(encode(&ServerMsg::Error {
+                msg: "update panel".into(),
+            }))
+            .await;
         return;
     }
 
     // 2. approval, if this device is new
-    let admission = app.devices.lock().expect("devices lock").admit(&token, &device);
+    let admission = app
+        .devices
+        .lock()
+        .expect("devices lock")
+        .admit(&token, &device);
     if let Admission::Wait(decision) = admission {
         tracing::info!("device {device:?} waiting for approval");
         let id = devices::short_id(&token);
@@ -416,7 +511,11 @@ async fn client(socket: WebSocket, app: App) {
         };
         if !verdict {
             app.devices.lock().expect("devices lock").abandon(&token);
-            let _ = sink.send(encode(&ServerMsg::Error { msg: "denied".into() })).await;
+            let _ = sink
+                .send(encode(&ServerMsg::Error {
+                    msg: "denied".into(),
+                }))
+                .await;
             return;
         }
     }
@@ -435,11 +534,17 @@ async fn client(socket: WebSocket, app: App) {
         }
         let Ok(snap) = rx.await else { break 'session };
         let mut events = app.events.subscribe();
+        let (signals, game) = {
+            let g = app.game.lock().expect("game lock");
+            (g.signals.clone(), g.state())
+        };
         let welcome = ServerMsg::Welcome {
             host: app.host.to_string(),
             output: snap.output,
             module: Box::new(snap.module),
             state: snap.state,
+            signals,
+            game,
         };
         if sink.send(encode(&welcome)).await.is_err() {
             break 'session;
@@ -490,20 +595,30 @@ async fn client(socket: WebSocket, app: App) {
     }
     let _ = app.tx.send(Cmd::Disconnect(conn)).await;
     app.clients.fetch_sub(1, Ordering::Relaxed);
-    app.devices.lock().expect("devices lock").disconnected(&token);
+    app.devices
+        .lock()
+        .expect("devices lock")
+        .disconnected(&token);
     tracing::info!("device {device:?} disconnected (#{conn})");
 }
 
 /// Library requests from the editor. Answers only the asking connection.
 async fn editor_request(app: &App, msg: ClientMsg) -> ServerMsg {
     let Some(lib) = app.library.clone() else {
-        return ServerMsg::Error { msg: "this host has no module library".into() };
+        return ServerMsg::Error {
+            msg: "this host has no module library".into(),
+        };
     };
     let err = |e: library::LibraryError| ServerMsg::Error { msg: e.to_string() };
     match msg {
-        ClientMsg::ListModules => ServerMsg::Modules { active: lib.active_id(), modules: lib.list() },
+        ClientMsg::ListModules => ServerMsg::Modules {
+            active: lib.active_id(),
+            modules: lib.list(),
+        },
         ClientMsg::GetModule { id } => match lib.get(&id) {
-            Ok(m) => ServerMsg::ModuleData { module: Box::new(m) },
+            Ok(m) => ServerMsg::ModuleData {
+                module: Box::new(m),
+            },
             Err(e) => err(e),
         },
         ClientMsg::SaveModule { module, activate } => {
@@ -522,6 +637,8 @@ async fn editor_request(app: &App, msg: ClientMsg) -> ServerMsg {
             }
             ServerMsg::Saved { id: m.id }
         }
-        _ => ServerMsg::Error { msg: "unexpected request".into() },
+        _ => ServerMsg::Error {
+            msg: "unexpected request".into(),
+        },
     }
 }

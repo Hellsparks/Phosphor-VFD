@@ -20,7 +20,10 @@ pub struct Tailscale {
 
 /// Ask the local `tailscale` CLI who we are. `None` if it is not installed or not up.
 pub fn tailscale() -> Option<Tailscale> {
-    let out = Command::new("tailscale").args(["status", "--json"]).output().ok()?;
+    let out = Command::new("tailscale")
+        .args(["status", "--json"])
+        .output()
+        .ok()?;
     if !out.status.success() {
         return None;
     }
@@ -34,7 +37,11 @@ pub fn tailscale() -> Option<Tailscale> {
     let ip = me
         .get("TailscaleIPs")
         .and_then(|a| a.as_array())
-        .and_then(|a| a.iter().filter_map(|x| x.as_str()).find(|x| !x.contains(':')))
+        .and_then(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str())
+                .find(|x| !x.contains(':'))
+        })
         .map(str::to_string);
     Some(Tailscale { dns_name, ip })
 }

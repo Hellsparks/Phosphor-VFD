@@ -1,0 +1,21 @@
+@layer controls {
+  /* Game-driven lamps: annunciators, and toggles/rockers with feedback. */
+  .vfd-ctl[data-kind='lamp'] { cursor: default; background: none; border-color: rgb(var(--vfd-fg-rgb) / 0.22); gap: 6px; }
+  .vfd-ctl[data-kind='lamp']::before, .vfd-ctl[data-kind='lamp']::after { display: none; }
+  .vfd-ctl[data-kind='lamp'] .vfd-val { font: 400 11px var(--vfd-mono); letter-spacing: 0.14em; color: var(--vfd-dim); }
+  .vfd-ctl[data-kind='lamp'][data-state='on'] { background: var(--vfd-fill-on); }
+  .vfd-ctl[data-kind='lamp'][data-state='on'] .vfd-val { color: var(--vfd-fg); }
+  .vfd-ctl[data-kind='lamp'][data-state='unknown'] { opacity: 0.45; }
+
+  .vfd-ctl:is([data-state='busy'], [data-game='busy']) .vfd-lamp { background: var(--vfd-fg); animation: vfd-blink 0.5s steps(1) infinite; }
+  .vfd-ctl:is([data-state='warn'], [data-game='warn']) { border-color: var(--vfd-warn); color: var(--vfd-warn); }
+  .vfd-ctl:is([data-state='warn'], [data-game='warn']) .vfd-lamp { background: var(--vfd-warn); box-shadow: 0 0 8px rgb(var(--vfd-warn-rgb) / 0.7); }
+  .vfd-ctl[data-kind='lamp'][data-state='warn'] .vfd-val { color: var(--vfd-warn); }
+  /* A flip the game has not confirmed yet. */
+  .vfd-ctl[data-game='pending'] .vfd-lamp { animation: vfd-blink 0.25s steps(1) infinite; }
+
+  @keyframes vfd-blink { 50% { opacity: 0.15; } }
+  @media (prefers-reduced-motion: reduce) {
+    .vfd-ctl .vfd-lamp { animation: none !important; }
+  }
+}

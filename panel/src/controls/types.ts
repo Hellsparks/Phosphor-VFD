@@ -1,4 +1,4 @@
-import type { ClientMsg, Control, Value } from '../types'
+import type { ClientMsg, Control, Signal, Value } from '../types'
 
 /**
  * Control contract. A control is a factory that builds its own DOM and talks
@@ -14,6 +14,8 @@ export interface ControlView {
   el: HTMLElement
   /** Apply a value from the host (shared state across devices). */
   set?(v: Value): void
+  /** Apply the game signal named in `def.feedback` (undefined: no game data). */
+  signal?(v: Signal | undefined): void
 }
 
 export type ControlFactory = (def: Control, ctx: ControlContext) => ControlView

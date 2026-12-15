@@ -17,7 +17,10 @@ fn main() {
     let mut out = vfd_output::open_default();
     let caps = out.capabilities();
     println!("backend: {}", caps.backend);
-    println!("joystick: {:?} ({} buttons, {} hats)", caps.joystick, caps.buttons, caps.hats);
+    println!(
+        "joystick: {:?} ({} buttons, {} hats)",
+        caps.joystick, caps.buttons, caps.hats
+    );
     println!("keyboard: {:?}", caps.keyboard);
     println!("Starting in 3 s ...");
     sleep(Duration::from_secs(3));

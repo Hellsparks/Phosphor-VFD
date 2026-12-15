@@ -12,6 +12,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 vfd-core.workspace = true
 vfd-output.workspace = true
+vfd-telemetry.workspace = true
 vfd-server.workspace = true
 serde.workspace = true
 serde_json.workspace = true

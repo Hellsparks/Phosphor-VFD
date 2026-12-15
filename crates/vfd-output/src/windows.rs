@@ -40,11 +40,17 @@ impl WindowsSink {
         match VJoy::from_default_dll_location() {
             Ok(v) => {
                 tracing::info!("vJoy found with {} device(s)", v.devices().count());
-                WindowsSink { vjoy: Some(v), vjoy_error: None }
+                WindowsSink {
+                    vjoy: Some(v),
+                    vjoy_error: None,
+                }
             }
             Err(e) => {
                 tracing::warn!("vJoy not available, keys only: {e}");
-                WindowsSink { vjoy: None, vjoy_error: Some(e.to_string()) }
+                WindowsSink {
+                    vjoy: None,
+                    vjoy_error: Some(e.to_string()),
+                }
             }
         }
     }
@@ -100,7 +106,11 @@ impl OutputSink for WindowsSink {
 
     fn button(&mut self, device: u8, button: u8, down: bool) -> Result<()> {
         self.with_device(device, |d| {
-            let state = if down { ButtonState::Pressed } else { ButtonState::Released };
+            let state = if down {
+                ButtonState::Pressed
+            } else {
+                ButtonState::Released
+            };
             d.set_button(button, state)
                 .map_err(|e| OutputError::OutOfRange(format!("button {button}: {e}")))
         })

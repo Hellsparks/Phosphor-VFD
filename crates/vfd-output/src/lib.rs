@@ -63,7 +63,10 @@ pub struct LogSink {
 
 impl LogSink {
     pub fn recording() -> Self {
-        LogSink { events: Vec::new(), keep: true }
+        LogSink {
+            events: Vec::new(),
+            keep: true,
+        }
     }
     fn log(&mut self, s: String) {
         tracing::info!(target: "vfd::output", "{s}");
@@ -84,7 +87,10 @@ impl OutputSink for LogSink {
         }
     }
     fn button(&mut self, device: u8, button: u8, down: bool) -> Result<()> {
-        self.log(format!("joy{device} b{button} {}", if down { "down" } else { "up" }));
+        self.log(format!(
+            "joy{device} b{button} {}",
+            if down { "down" } else { "up" }
+        ));
         Ok(())
     }
     fn axis(&mut self, device: u8, axis: Axis, value: f32) -> Result<()> {
@@ -96,14 +102,22 @@ impl OutputSink for LogSink {
         Ok(())
     }
     fn key(&mut self, key: Key, down: bool) -> Result<()> {
-        self.log(format!("key {} {}", key.name(), if down { "down" } else { "up" }));
+        self.log(format!(
+            "key {} {}",
+            key.name(),
+            if down { "down" } else { "up" }
+        ));
         Ok(())
     }
 }
 
 /// Clamp and scale `0.0..=1.0` to an integer range.
 pub fn scale(value: f32, min: i32, max: i32) -> i32 {
-    let v = if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 };
+    let v = if value.is_finite() {
+        value.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     min + ((max - min) as f32 * v).round() as i32
 }
 

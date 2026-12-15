@@ -45,10 +45,20 @@ pub struct Library {
 pub fn safe_id(id: &str) -> String {
     let s: String = id
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c.to_ascii_lowercase() } else { '-' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
         .collect();
     let s = s.trim_matches('-').to_string();
-    if s.is_empty() { "module".into() } else { s.chars().take(64).collect() }
+    if s.is_empty() {
+        "module".into()
+    } else {
+        s.chars().take(64).collect()
+    }
 }
 
 pub fn builtin() -> Module {
@@ -77,7 +87,8 @@ pub fn parse_upload(bytes: &[u8]) -> Result<Module, LibraryError> {
             .map_err(|e| LibraryError::NotAModule(e.to_string()))?;
         return Ok(Module::from_json(&text)?);
     }
-    let text = std::str::from_utf8(bytes).map_err(|_| LibraryError::NotAModule("not UTF-8 text".into()))?;
+    let text = std::str::from_utf8(bytes)
+        .map_err(|_| LibraryError::NotAModule("not UTF-8 text".into()))?;
     Ok(Module::from_json(text.trim_start_matches('\u{feff}'))?)
 }
 
@@ -85,7 +96,10 @@ impl Library {
     pub fn open(config_dir: &Path) -> std::io::Result<Self> {
         let dir = config_dir.join("modules");
         std::fs::create_dir_all(&dir)?;
-        Ok(Library { dir, active_file: config_dir.join("active-module") })
+        Ok(Library {
+            dir,
+            active_file: config_dir.join("active-module"),
+        })
     }
 
     fn path(&self, id: &str) -> PathBuf {
@@ -113,7 +127,8 @@ impl Library {
         if id == BUILTIN_ID {
             return Ok(builtin());
         }
-        let text = std::fs::read_to_string(self.path(id)).map_err(|_| LibraryError::NotFound(id.into()))?;
+        let text = std::fs::read_to_string(self.path(id))
+            .map_err(|_| LibraryError::NotFound(id.into()))?;
         Ok(Module::from_json(&text)?)
     }
 
@@ -222,7 +237,8 @@ mod tests {
         let mut buf = std::io::Cursor::new(Vec::new());
         {
             let mut z = zip::ZipWriter::new(&mut buf);
-            z.start_file("module.json", zip::write::SimpleFileOptions::default()).unwrap();
+            z.start_file("module.json", zip::write::SimpleFileOptions::default())
+                .unwrap();
             z.write_all(small("zipped").as_bytes()).unwrap();
             z.finish().unwrap();
         }

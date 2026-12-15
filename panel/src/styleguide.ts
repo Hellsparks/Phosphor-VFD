@@ -1,6 +1,6 @@
 import { controls } from './controls'
 import { h } from './dom'
-import type { Control, ControlKind, Output, Value } from './types'
+import type { Control, ControlKind, Output, Signal, Value } from './types'
 
 /**
  * Living style page at /styleguide. Renders every control kind in each state
@@ -10,7 +10,7 @@ const SKINS = ['', 'drake', 'aegis']
 const rect = { x: 0, y: 0, w: 1, h: 1 }
 const joy = (button: number): Output => ({ out: 'joy_button', device: 1, button })
 
-type Sample = { def: Control; w: number; hgt: number; states: { name: string; value?: Value; pressed?: boolean }[] }
+type Sample = { def: Control; w: number; hgt: number; states: { name: string; value?: Value; pressed?: boolean; signal?: Signal | null }[] }
 
 function sample(kind: ControlKind, label: string, output: Output, w: number, hgt: number, extra: Partial<Control> = {}, states: Sample['states'] = [{ name: 'idle' }]): Sample {
   return { def: { id: `${kind}-${label}`, kind, label, rect, output, ...extra }, w, hgt, states }
@@ -28,6 +28,22 @@ const SAMPLES: Sample[] = [
   sample('dpad', 'SHIELDS', { out: 'none' }, 200, 200, {
     dirs: { up: { out: 'hat', dir: 'up' }, down: { out: 'hat', dir: 'down' }, left: { out: 'hat', dir: 'left' }, right: { out: 'hat', dir: 'right' } },
   }),
+  sample('toggle', 'GEAR', joy(4), 150, 74, { feedback: { signal: 'gear', on: ['deployed'], busy: ['deploying', 'retracting'] } }, [
+    { name: 'game deployed', signal: 'deployed' },
+    { name: 'game moving', signal: 'deploying' },
+  ]),
+  sample('lamp', 'GEAR', { out: 'none' }, 150, 50, { feedback: { signal: 'gear', on: ['deployed'], busy: ['deploying'] } }, [
+    { name: 'no game', signal: null },
+    { name: 'off', signal: 'retracted' },
+    { name: 'busy', signal: 'deploying' },
+    { name: 'on', signal: 'deployed' },
+  ]),
+  sample('lamp', 'BOOST', { out: 'none' }, 150, 50, { feedback: { signal: 'boost.critical', warn: ['true'] } }, [{ name: 'warn', signal: true }]),
+  sample('gauge', 'H2 FUEL', { out: 'none' }, 240, 70, { feedback: { signal: 'fuel', max: 1, unit: '%' } }, [
+    { name: 'full', signal: 0.82 },
+    { name: 'low', signal: 0.1 },
+    { name: 'no game', signal: null },
+  ]),
   sample('label', 'SYSTEMS', { out: 'none' }, 260, 30),
 ]
 
@@ -41,6 +57,7 @@ export function styleguide(app: HTMLElement) {
         Object.assign(view.el.style, { position: 'relative', width: `${s.w}px`, height: `${s.hgt}px` })
         if (st.value !== undefined) view.set?.(st.value)
         if (st.pressed) view.el.dataset.state = 'pressed'
+        if (st.signal !== undefined) view.signal?.(st.signal ?? undefined)
         grid.append(h('figure', { class: 'sg-item' }, view.el, h('figcaption', {}, `${s.def.kind} · ${st.name}`)))
       }
     }

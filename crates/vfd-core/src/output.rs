@@ -114,10 +114,7 @@ impl Output {
             }
             Output::Keys { keys } => format!(
                 "KEY {}",
-                keys.iter()
-                    .map(|k| k.label())
-                    .collect::<Vec<_>>()
-                    .join("+")
+                keys.iter().map(|k| k.label()).collect::<Vec<_>>().join("+")
             ),
             Output::Macro { steps } => format!("MACRO {}", steps.len()),
             Output::None => String::new(),
@@ -132,13 +129,23 @@ mod tests {
     #[test]
     fn parses_tagged_outputs() {
         let o: Output = serde_json::from_str(r#"{"out":"joy_button","button":4}"#).unwrap();
-        assert_eq!(o, Output::JoyButton { device: 1, button: 4 });
+        assert_eq!(
+            o,
+            Output::JoyButton {
+                device: 1,
+                button: 4
+            }
+        );
         let o: Output = serde_json::from_str(r#"{"out":"axis","axis":"rz"}"#).unwrap();
         assert!(o.is_analog());
         let o: Output = serde_json::from_str(r#"{"out":"keys","keys":["lalt","d"]}"#).unwrap();
         assert_eq!(o.short_label(), "KEY ALT+D");
         assert_eq!(
-            Output::JoyButton { device: 1, button: 4 }.short_label(),
+            Output::JoyButton {
+                device: 1,
+                button: 4
+            }
+            .short_label(),
             "JOY 04"
         );
     }

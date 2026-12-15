@@ -15,12 +15,14 @@ export function mount(root) {
   const warn = el('p', { class: 'warn', hidden: true })
   const ts = el('div', { class: 'link' }, el('p', { class: 'dim' }, 'Looking for Tailscale ...'))
   const lan = el('div', { class: 'link' })
+  const game = el('div', { class: 'link' })
   root.append(
     el('section', { class: 'grid' },
       section('STATUS', '01', status, warn),
       section('TAILSCALE HTTPS', '02', ts),
       section('LOCAL NETWORK', '03', lan,
         el('p', { class: 'dim' }, 'Plain HTTP: works for pressing buttons, but phones cannot install the panel or keep the screen awake.')),
+      section('STAR CITIZEN LINK', '04', game),
     ),
   )
 
@@ -79,8 +81,40 @@ export function mount(root) {
     else lan.append(el('p', { class: 'dim' }, 'No network address found.'))
   }
 
-  const refresh = () => Promise.allSettled([renderStatus(), renderLinks()])
+  const GAME_STATE = {
+    off: 'OFF',
+    mock: 'MOCK DATA',
+    'no-game': 'GAME NOT FOUND',
+    searching: 'GAME NOT REPORTING',
+    waiting: 'CONNECTED, WAITING',
+    live: 'LIVE',
+  }
+  let lastGame = ''
+  async function renderGame() {
+    const t = await invoke('telemetry')
+    const key = `${t.state}|${t.detail}`
+    if (key === lastGame) return
+    lastGame = key
+    const live = t.state === 'live' || t.state === 'mock'
+    game.replaceChildren(
+      el('dl', {}, el('dt', {}, 'STATE'), el('dd', { class: live ? '' : 'warn' }, GAME_STATE[t.state] ?? t.state.toUpperCase())),
+      el('p', { class: 'dim' }, t.detail),
+    )
+    if (!live && t.state !== 'off') {
+      game.append(
+        el('p', { class: 'dim' }, 'Lamps follow the game when its telemetry service is on. LIVE 4.10: set GRPC_CLIENT_SERVER_ENABLED=true for the RSI Launcher (Linux: in the Wine launch script or Lutris environment). PTU 5.0: add server.game.telemetry.enabled=1 to USER.cfg. Switches still work without it.'),
+      )
+    }
+    if (t.state === 'off') {
+      game.append(el('p', { class: 'dim' }, 'Started with VFD_TELEMETRY=off. Remove it to watch for the game, or set VFD_TELEMETRY=mock to try lamps with fake data.'))
+    }
+  }
+
+  const refresh = () => Promise.allSettled([renderStatus(), renderLinks(), renderGame()])
   refresh()
-  setInterval(() => renderStatus().catch(() => {}), 2000)
+  setInterval(() => {
+    renderStatus().catch(() => {})
+    renderGame().catch(() => {})
+  }, 2000)
   return { refresh }
 }

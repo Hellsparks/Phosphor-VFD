@@ -141,6 +141,16 @@
      "output": {
       "out": "joy_button",
       "button": 4
+     },
+     "feedback": {
+      "signal": "gear",
+      "on": [
+       "deployed"
+      ],
+      "busy": [
+       "deploying",
+       "retracting"
+      ]
      }
     },
     {
@@ -156,6 +166,9 @@
      "output": {
       "out": "joy_button",
       "button": 5
+     },
+     "feedback": {
+      "signal": "lights"
      }
     },
     {
@@ -171,6 +184,9 @@
      "output": {
       "out": "joy_button",
       "button": 6
+     },
+     "feedback": {
+      "signal": "vtol"
      }
     },
     {
@@ -363,6 +379,9 @@
      "output": {
       "out": "joy_button",
       "button": 14
+     },
+     "feedback": {
+      "signal": "mode.spooled"
      }
     },
     {
@@ -394,6 +413,12 @@
      "output": {
       "out": "joy_button",
       "button": 16
+     },
+     "feedback": {
+      "signal": "ifcs.coupled",
+      "on": [
+       "false"
+      ]
      }
     },
     {
@@ -409,6 +434,9 @@
      "output": {
       "out": "joy_button",
       "button": 17
+     },
+     "feedback": {
+      "signal": "ifcs.cruise"
      }
     }
    ],
@@ -631,6 +659,9 @@
      "output": {
       "out": "joy_button",
       "button": 37
+     },
+     "feedback": {
+      "signal": "ifcs.esp"
      }
     },
     {
@@ -661,6 +692,216 @@
      "output": {
       "out": "joy_button",
       "button": 34
+     }
+    },
+    {
+     "id": "h_ship",
+     "kind": "label",
+     "label": "Ship status",
+     "rect": {
+      "x": 0,
+      "y": 300,
+      "w": 1120,
+      "h": 20
+     },
+     "output": {
+      "out": "none"
+     }
+    },
+    {
+     "id": "g_fuel",
+     "kind": "gauge",
+     "label": "H2 Fuel",
+     "rect": {
+      "x": 0,
+      "y": 328,
+      "w": 270,
+      "h": 70
+     },
+     "output": {
+      "out": "none"
+     },
+     "feedback": {
+      "signal": "fuel",
+      "max": 1,
+      "unit": "%"
+     }
+    },
+    {
+     "id": "g_qfuel",
+     "kind": "gauge",
+     "label": "QT Fuel",
+     "rect": {
+      "x": 283,
+      "y": 328,
+      "w": 270,
+      "h": 70
+     },
+     "output": {
+      "out": "none"
+     },
+     "feedback": {
+      "signal": "qfuel",
+      "max": 1,
+      "unit": "%"
+     }
+    },
+    {
+     "id": "g_shield",
+     "kind": "gauge",
+     "label": "Shield",
+     "rect": {
+      "x": 566,
+      "y": 328,
+      "w": 270,
+      "h": 70
+     },
+     "output": {
+      "out": "none"
+     },
+     "feedback": {
+      "signal": "shield",
+      "max": 1,
+      "unit": "%"
+     }
+    },
+    {
+     "id": "g_hull",
+     "kind": "gauge",
+     "label": "Hull",
+     "rect": {
+      "x": 850,
+      "y": 328,
+      "w": 270,
+      "h": 70
+     },
+     "output": {
+      "out": "none"
+     },
+     "feedback": {
+      "signal": "hull",
+      "max": 1,
+      "unit": "%"
+     }
+    },
+    {
+     "id": "l_gear",
+     "kind": "lamp",
+     "label": "Gear",
+     "rect": {
+      "x": 0,
+      "y": 412,
+      "w": 170,
+      "h": 54
+     },
+     "output": {
+      "out": "none"
+     },
+     "feedback": {
+      "signal": "gear",
+      "on": [
+       "deployed"
+      ],
+      "busy": [
+       "deploying",
+       "retracting"
+      ]
+     }
+    },
+    {
+     "id": "l_landed",
+     "kind": "lamp",
+     "label": "Landed",
+     "rect": {
+      "x": 190,
+      "y": 412,
+      "w": 170,
+      "h": 54
+     },
+     "output": {
+      "out": "none"
+     },
+     "feedback": {
+      "signal": "landed"
+     }
+    },
+    {
+     "id": "l_boost",
+     "kind": "lamp",
+     "label": "Boost",
+     "rect": {
+      "x": 380,
+      "y": 412,
+      "w": 170,
+      "h": 54
+     },
+     "output": {
+      "out": "none"
+     },
+     "feedback": {
+      "signal": "boost.critical",
+      "warn": [
+       "true"
+      ]
+     }
+    },
+    {
+     "id": "l_decoy",
+     "kind": "lamp",
+     "label": "Decoys",
+     "rect": {
+      "x": 570,
+      "y": 412,
+      "w": 170,
+      "h": 54
+     },
+     "output": {
+      "out": "none"
+     },
+     "feedback": {
+      "signal": "decoy",
+      "warn": [
+       "0"
+      ]
+     }
+    },
+    {
+     "id": "l_noise",
+     "kind": "lamp",
+     "label": "Noise",
+     "rect": {
+      "x": 760,
+      "y": 412,
+      "w": 170,
+      "h": 54
+     },
+     "output": {
+      "out": "none"
+     },
+     "feedback": {
+      "signal": "noise",
+      "warn": [
+       "0"
+      ]
+     }
+    },
+    {
+     "id": "g_speed",
+     "kind": "gauge",
+     "label": "SCM",
+     "rect": {
+      "x": 0,
+      "y": 480,
+      "w": 560,
+      "h": 70
+     },
+     "output": {
+      "out": "none"
+     },
+     "feedback": {
+      "signal": "speed",
+      "max": 250,
+      "unit": "m/s"
      }
     }
    ]

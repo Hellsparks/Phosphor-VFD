@@ -20,4 +20,6 @@
 @import '../controls/controls.css';
 @import '../controls/knob.css';
 @import '../controls/stepper.css';
+@import '../controls/lamp.css';
+@import '../controls/gauge.css';
 @import './skins.css';

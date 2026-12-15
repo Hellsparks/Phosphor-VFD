@@ -63,6 +63,9 @@ async fn main() {
     }
 
     let mut config = Config::new(port, load_or_create_key());
+    config.telemetry = Some(vfd_telemetry::Config::from_env(
+        config_dir().join("sc-schema"),
+    ));
     match vfd_server::library::Library::open(&config_dir()) {
         Ok(lib) => {
             config.module = lib.active();
@@ -95,8 +98,13 @@ async fn main() {
             println!("              (run `{c}` once to enable HTTPS)");
         }
     }
-    println!("  This PC:    http://localhost:{}/?k={}", server.addr.port(), server.access_key);
+    println!(
+        "  This PC:    http://localhost:{}/?k={}",
+        server.addr.port(),
+        server.access_key
+    );
     println!("  Editor:     {}", server.editor_url());
+    println!("  Game link:  VFD_TELEMETRY=off|mock to change, see docs/v2.md");
 
     let _ = tokio::signal::ctrl_c().await;
     println!("releasing outputs ...");

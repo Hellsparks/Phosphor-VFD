@@ -61,7 +61,9 @@ pub struct UinputSink {
 impl UinputSink {
     pub fn open() -> Result<Self> {
         let map = |e: std::io::Error| {
-            if e.kind() == std::io::ErrorKind::PermissionDenied || e.kind() == std::io::ErrorKind::NotFound {
+            if e.kind() == std::io::ErrorKind::PermissionDenied
+                || e.kind() == std::io::ErrorKind::NotFound
+            {
                 OutputError::JoystickUnavailable(format!(
                     "{e}. Is /dev/uinput writable? Install the udev rule from packaging/linux"
                 ))
@@ -117,7 +119,9 @@ fn check_device(device: u8) -> Result<()> {
     if device == 1 {
         Ok(())
     } else {
-        Err(OutputError::OutOfRange(format!("joystick device {device} (Linux supports 1)")))
+        Err(OutputError::OutOfRange(format!(
+            "joystick device {device} (Linux supports 1)"
+        )))
     }
 }
 
@@ -168,8 +172,11 @@ impl OutputSink for UinputSink {
     }
 
     fn key(&mut self, key: Key, down: bool) -> Result<()> {
-        self.kbd
-            .emit(&[InputEvent::new(EventType::KEY.0, key.linux_code(), down as i32)])?;
+        self.kbd.emit(&[InputEvent::new(
+            EventType::KEY.0,
+            key.linux_code(),
+            down as i32,
+        )])?;
         Ok(())
     }
 }

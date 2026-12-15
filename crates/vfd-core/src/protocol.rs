@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::module::{Module, ModuleInfo};
-use crate::output::Output;
 use crate::output::HatDir;
+use crate::output::Output;
 
 /// Panel to host.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -56,6 +56,15 @@ pub enum Value {
     Level(f32),
 }
 
+/// A game value from telemetry: a switch, a number or an enum name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Signal {
+    Bool(bool),
+    Num(f64),
+    Text(String),
+}
+
 /// Host to panel.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
@@ -65,20 +74,58 @@ pub enum ServerMsg {
         output: String,
         module: Box<Module>,
         state: HashMap<String, Value>,
+        /// Current game signals; empty when no game is connected.
+        #[serde(default)]
+        signals: HashMap<String, Signal>,
+        /// Telemetry link: "off", "searching", "waiting" (game up, no frames yet), "live".
+        #[serde(default)]
+        game: String,
+    },
+    /// Changed game signals since the last message. `gone` lists signals that
+    /// no longer exist (e.g. ship values after leaving the seat).
+    Signals {
+        values: HashMap<String, Signal>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        gone: Vec<String>,
+    },
+    /// Telemetry link state changed; see `Welcome::game`.
+    Game {
+        state: String,
     },
     /// The active module changed; panels rebuild in place.
-    Module { module: Box<Module>, state: HashMap<String, Value> },
+    Module {
+        module: Box<Module>,
+        state: HashMap<String, Value>,
+    },
     /// Another device (or this one) changed a shared value.
-    State { id: String, value: Value },
+    State {
+        id: String,
+        value: Value,
+    },
     /// Something was fired; panels show it in the log strip.
-    Fired { label: String },
-    Pong { n: u64 },
-    Modules { active: String, modules: Vec<ModuleInfo> },
-    ModuleData { module: Box<Module> },
-    Saved { id: String },
+    Fired {
+        label: String,
+    },
+    Pong {
+        n: u64,
+    },
+    Modules {
+        active: String,
+        modules: Vec<ModuleInfo>,
+    },
+    ModuleData {
+        module: Box<Module>,
+    },
+    Saved {
+        id: String,
+    },
     /// Key was fine; waiting for someone to approve this device on the host.
-    Pending { id: String },
-    Error { msg: String },
+    Pending {
+        id: String,
+    },
+    Error {
+        msg: String,
+    },
 }
 
 #[cfg(test)]
@@ -88,10 +135,22 @@ mod tests {
     #[test]
     fn roundtrip_client() {
         let m: ClientMsg = serde_json::from_str(r#"{"t":"axis","id":"thr","v":0.5}"#).unwrap();
-        assert_eq!(m, ClientMsg::Axis { id: "thr".into(), v: 0.5 });
+        assert_eq!(
+            m,
+            ClientMsg::Axis {
+                id: "thr".into(),
+                v: 0.5
+            }
+        );
         let m: ClientMsg =
             serde_json::from_str(r#"{"t":"dir","id":"shd","dir":"up","down":true}"#).unwrap();
-        assert!(matches!(m, ClientMsg::Dir { dir: HatDir::Up, .. }));
+        assert!(matches!(
+            m,
+            ClientMsg::Dir {
+                dir: HatDir::Up,
+                ..
+            }
+        ));
     }
 
     #[test]

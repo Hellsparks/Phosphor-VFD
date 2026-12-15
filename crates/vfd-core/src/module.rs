@@ -45,13 +45,20 @@ pub enum ControlKind {
     Knob,
     /// Minus/plus pair; `dirs.down` is minus, `dirs.up` is plus.
     Stepper,
+    /// Status lamp driven by a game signal (`feedback`). Not pressable.
+    Lamp,
+    /// Bar and readout driven by a numeric game signal (`feedback`).
+    Gauge,
     /// Section header text, not interactive.
     Label,
 }
 
 impl ControlKind {
     pub fn is_interactive(self) -> bool {
-        !matches!(self, ControlKind::Label)
+        !matches!(
+            self,
+            ControlKind::Label | ControlKind::Lamp | ControlKind::Gauge
+        )
     }
     pub fn is_latching(self) -> bool {
         matches!(self, ControlKind::Toggle | ControlKind::Rocker)
@@ -120,6 +127,36 @@ pub struct Control {
     /// Accent hint for skins: "warn" renders amber.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accent: Option<String>,
+    /// Game state this control shows, e.g. the landing gear for a GEAR toggle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feedback: Option<Feedback>,
+}
+
+/// Binds a control to a game signal (see `vfd-telemetry` for the names).
+///
+/// ```json
+/// {"signal":"gear","on":["deployed"],"busy":["deploying","retracting"]}
+/// {"signal":"fuel","max":1.0,"unit":"%"}
+/// ```
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Feedback {
+    pub signal: String,
+    /// Text values that count as "on". Empty: true, non-zero and any text
+    /// other than off/none/retracted count as on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub on: Vec<String>,
+    /// Text values that make the lamp blink (something is moving).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub busy: Vec<String>,
+    /// Text values shown as a warning (amber).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warn: Vec<String>,
+    /// Gauges: value that fills the bar. Defaults to 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<f32>,
+    /// Gauges: unit after the number; "%" shows value/max as percent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -200,7 +237,9 @@ impl Module {
         let format = value.get("format").and_then(|f| f.as_u64()).unwrap_or(0) as u32;
         let module = match format {
             1 => crate::module::migrate::from_v1(&value)?,
-            FORMAT => serde_json::from_value(value).map_err(|e| ModuleError::Json(e.to_string()))?,
+            FORMAT => {
+                serde_json::from_value(value).map_err(|e| ModuleError::Json(e.to_string()))?
+            }
             other => return Err(ModuleError::Format(other)),
         };
         module.validate()?;
@@ -265,7 +304,9 @@ impl Module {
 
 fn check_canvas(c: &Canvas, page: &str) -> Result<(), ModuleError> {
     if !(100.0..=8000.0).contains(&c.w) || !(100.0..=8000.0).contains(&c.h) {
-        return Err(ModuleError::Invalid(format!("page {page:?}: canvas size out of range")));
+        return Err(ModuleError::Invalid(format!(
+            "page {page:?}: canvas size out of range"
+        )));
     }
     Ok(())
 }
@@ -280,7 +321,9 @@ fn check_rect(r: &Rect, canvas: &Canvas, id: &str) -> Result<(), ModuleError> {
     if ok {
         Ok(())
     } else {
-        Err(ModuleError::Invalid(format!("control {id:?}: rect outside canvas")))
+        Err(ModuleError::Invalid(format!(
+            "control {id:?}: rect outside canvas"
+        )))
     }
 }
 
@@ -300,7 +343,9 @@ fn check_output(o: &Output, id: &str) -> Result<(), ModuleError> {
                 return bad("device must be 1-16");
             }
         }
-        Output::Keys { keys } if keys.is_empty() => return bad("keys output needs at least one key"),
+        Output::Keys { keys } if keys.is_empty() => {
+            return bad("keys output needs at least one key")
+        }
         Output::Macro { steps } if steps.is_empty() || steps.len() > 64 => {
             return bad("macro needs 1-64 steps")
         }
@@ -312,6 +357,14 @@ fn check_output(o: &Output, id: &str) -> Result<(), ModuleError> {
 fn check_control(c: &Control) -> Result<(), ModuleError> {
     let bad = |m: &str| Err(ModuleError::Invalid(format!("control {:?}: {m}", c.id)));
     check_output(&c.output, &c.id)?;
+    if let Some(f) = &c.feedback {
+        if f.signal.trim().is_empty() || f.signal.len() > 128 {
+            return bad("feedback signal name must be 1-128 characters");
+        }
+        if f.max.is_some_and(|m| !m.is_finite() || m <= 0.0) {
+            return bad("feedback max must be above 0");
+        }
+    }
     match c.kind {
         ControlKind::Slider | ControlKind::Knob => {
             if !matches!(c.output, Output::Axis { .. }) {
@@ -336,6 +389,14 @@ fn check_control(c: &Control) -> Result<(), ModuleError> {
             }
         }
         ControlKind::Label => {}
+        ControlKind::Lamp | ControlKind::Gauge => {
+            if c.feedback.is_none() {
+                return bad("lamp and gauge need a feedback signal");
+            }
+            if !matches!(c.output, Output::None) {
+                return bad("lamp and gauge cannot fire outputs");
+            }
+        }
         _ => {
             if c.output.is_analog() {
                 return bad("only sliders and knobs can drive an axis");
@@ -359,7 +420,12 @@ pub mod migrate {
 
     fn keys_of(v: Option<&Value>) -> Vec<Key> {
         v.and_then(|v| v.as_array())
-            .map(|a| a.iter().filter_map(|k| k.as_str()).filter_map(Key::parse).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|k| k.as_str())
+                    .filter_map(Key::parse)
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
@@ -384,10 +450,24 @@ pub mod migrate {
             h: f(&canvas_v, "height").max(100.0),
         };
         let mut controls = Vec::new();
-        for item in v.get("items").and_then(|i| i.as_array()).into_iter().flatten() {
-            let id = item.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        for item in v
+            .get("items")
+            .and_then(|i| i.as_array())
+            .into_iter()
+            .flatten()
+        {
+            let id = item
+                .get("id")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             let r = item.get("rect").cloned().unwrap_or(Value::Null);
-            let rect = Rect { x: f(&r, "x"), y: f(&r, "y"), w: f(&r, "w"), h: f(&r, "h") };
+            let rect = Rect {
+                x: f(&r, "x"),
+                y: f(&r, "y"),
+                w: f(&r, "w"),
+                h: f(&r, "h"),
+            };
             let label = item
                 .get("label")
                 .or_else(|| item.get("text"))
@@ -409,16 +489,28 @@ pub mod migrate {
                 }
                 Some("slider") => (
                     ControlKind::Slider,
-                    Output::Axis { device: 1, axis: crate::output::Axis::Slider, invert: false },
+                    Output::Axis {
+                        device: 1,
+                        axis: crate::output::Axis::Slider,
+                        invert: false,
+                    },
                     None,
                 ),
                 Some("dpad") => {
                     let d = b.and_then(|b| b.get("dirs"));
                     let dir = |name: &str| {
-                        let o = keys_output(d.and_then(|d| d.get(name)).and_then(|x| x.get("fallbackKeys")));
+                        let o = keys_output(
+                            d.and_then(|d| d.get(name))
+                                .and_then(|x| x.get("fallbackKeys")),
+                        );
                         (o != Output::None).then_some(o)
                     };
-                    let dirs = Dirs { up: dir("up"), down: dir("down"), left: dir("left"), right: dir("right") };
+                    let dirs = Dirs {
+                        up: dir("up"),
+                        down: dir("down"),
+                        left: dir("left"),
+                        right: dir("right"),
+                    };
                     (ControlKind::Dpad, Output::None, Some(dirs))
                 }
                 Some("label") => (ControlKind::Label, Output::None, None),
@@ -431,9 +523,14 @@ pub mod migrate {
                 rect,
                 output,
                 dirs,
-                latch: if kind.is_latching() { LatchMode::Pulse } else { LatchMode::Latch },
+                latch: if kind.is_latching() {
+                    LatchMode::Pulse
+                } else {
+                    LatchMode::Latch
+                },
                 initial: 0.0,
                 accent: None,
+                feedback: None,
             });
         }
         Ok(Module {
@@ -471,8 +568,16 @@ mod tests {
     #[test]
     fn rejects_axis_on_button() {
         let mut m = Module::from_json(SAMPLE).unwrap();
-        let c = m.pages[0].controls.iter_mut().find(|c| c.kind == ControlKind::Toggle).unwrap();
-        c.output = Output::Axis { device: 1, axis: crate::Axis::X, invert: false };
+        let c = m.pages[0]
+            .controls
+            .iter_mut()
+            .find(|c| c.kind == ControlKind::Toggle)
+            .unwrap();
+        c.output = Output::Axis {
+            device: 1,
+            axis: crate::Axis::X,
+            invert: false,
+        };
         assert!(matches!(m.validate(), Err(ModuleError::Invalid(_))));
     }
 
