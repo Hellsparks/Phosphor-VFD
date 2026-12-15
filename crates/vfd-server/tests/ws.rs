@@ -153,10 +153,19 @@ async fn editor_saves_and_activates() {
     module["name"] = "Mine".into();
     let save = serde_json::json!({"t":"save_module","module":module,"activate":true});
     ws.send(Message::text(save.to_string())).await.unwrap();
+    let mut swapped = false;
     let saved = loop {
         let m = next_json(&mut ws).await;
+        if m["t"] == "module" {
+            assert_eq!(m["module"]["id"], "mine");
+            swapped = true;
+        }
         if m["t"] == "saved" { break m }
     };
+    if !swapped {
+        let m = next_json(&mut ws).await;
+        assert_eq!(m["t"], "module", "panels get the new module in place");
+    }
     assert_eq!(saved["id"], "mine");
 
     ws.send(Message::text(r#"{"t":"list_modules"}"#)).await.unwrap();
@@ -173,7 +182,7 @@ async fn editor_saves_and_activates() {
     ws.send(Message::text(serde_json::json!({"t":"save_module","module":bad}).to_string())).await.unwrap();
     let err = loop {
         let m = next_json(&mut ws).await;
-        if m["t"] == "error" && m["msg"] != "reload" { break m }
+        if m["t"] == "error" { break m }
     };
     assert!(err["msg"].as_str().unwrap().contains("pages"), "{err}");
 }

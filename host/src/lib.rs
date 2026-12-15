@@ -16,6 +16,36 @@ struct Host {
     library: Library,
 }
 
+/// `~/.config/phosphor-vfd` or `%APPDATA%\\phosphor-vfd`, shared with `vfd-headless`
+/// so both use the same access key, modules and approved devices.
+fn config_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
+    Ok(app.path().config_dir()?.join("phosphor-vfd"))
+}
+
+/// Earlier builds kept their files in the Tauri app folder. Copy anything the
+/// shared folder does not have yet, so saved modules and approvals survive.
+fn migrate_old_dir(app: &AppHandle, dir: &std::path::Path) {
+    let Ok(old) = app.path().app_config_dir() else { return };
+    if old == dir || !old.exists() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(dir.join("modules"));
+    for name in ["access-key", "devices.json", "active-module", "open-mode"] {
+        let (from, to) = (old.join(name), dir.join(name));
+        if from.exists() && !to.exists() {
+            let _ = std::fs::copy(from, to);
+        }
+    }
+    if let Ok(entries) = std::fs::read_dir(old.join("modules")) {
+        for e in entries.flatten() {
+            let to = dir.join("modules").join(e.file_name());
+            if !to.exists() {
+                let _ = std::fs::copy(e.path(), to);
+            }
+        }
+    }
+}
+
 fn load_or_create_key(dir: &PathBuf) -> String {
     let path = dir.join("access-key");
     if let Ok(k) = std::fs::read_to_string(&path) {
@@ -172,7 +202,7 @@ fn forget_device(host: State<'_, Host>, id: String) -> bool {
 /// Turning approval off is remembered in `<config>/open-mode`.
 #[tauri::command]
 fn set_require_approval(app: AppHandle, host: State<'_, Host>, on: bool) -> Result<(), String> {
-    let flag = app.path().app_config_dir().map_err(|e| e.to_string())?.join("open-mode");
+    let flag = config_dir(&app).map_err(|e| e.to_string())?.join("open-mode");
     if on {
         let _ = std::fs::remove_file(flag);
     } else {
@@ -236,7 +266,8 @@ pub fn run() {
             editor_url
         ])
         .setup(|app| {
-            let dir = app.path().app_config_dir()?;
+            let dir = config_dir(app.handle())?;
+            migrate_old_dir(app.handle(), &dir);
             let key = load_or_create_key(&dir);
             let port = std::env::var("VFD_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_PORT);
             let out = if std::env::var_os("VFD_DRY_RUN").is_some() {

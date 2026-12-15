@@ -99,7 +99,7 @@ export class Editor {
         this.link.send({ t: 'list_modules' })
         break
       case 'error':
-        if (m.msg !== 'reload') this.flash(m.msg.toUpperCase(), true)
+        this.flash(m.msg.toUpperCase(), true)
         break
     }
   }

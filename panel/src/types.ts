@@ -73,6 +73,7 @@ export interface ModuleInfo {
 
 export type ServerMsg =
   | { t: 'welcome'; host: string; output: string; module: Module; state: Record<string, Value> }
+  | { t: 'module'; module: Module; state: Record<string, Value> }
   | { t: 'state'; id: string; value: Value }
   | { t: 'fired'; label: string }
   | { t: 'pong'; n: number }

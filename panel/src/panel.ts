@@ -65,6 +65,19 @@ export class Panel {
         this.pageIndex = Math.min(this.pageIndex, m.module.pages.length - 1)
         this.build()
         break
+      case 'module': {
+        // Swap in place: keep the page you are on (by id) and fullscreen.
+        const pageId = this.page()?.id
+        this.module = m.module
+        this.state = m.state
+        if (m.module.skin) this.root.dataset.skin = m.module.skin
+        else delete this.root.dataset.skin
+        const i = m.module.pages.findIndex((p) => p.id === pageId)
+        this.pageIndex = i >= 0 ? i : Math.min(this.pageIndex, m.module.pages.length - 1)
+        this.build()
+        this.pushLog(`MODULE ${m.module.name.toUpperCase()}`)
+        break
+      }
       case 'state':
         this.state[m.id] = m.value
         this.views.get(m.id)?.set?.(m.value)
@@ -73,8 +86,7 @@ export class Panel {
         this.pushLog(m.label)
         break
       case 'error':
-        if (m.msg === 'reload') location.reload()
-        else this.pushLog(`ERR ${m.msg}`)
+        this.pushLog(`ERR ${m.msg}`)
         break
     }
   }

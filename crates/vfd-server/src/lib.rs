@@ -304,8 +304,10 @@ async fn run_engine(
             }
             Cmd::Load(m) => {
                 engine.load(*m);
-                // Clients reload on this message and send a fresh hello.
-                vec![Effect::Broadcast(ServerMsg::Error { msg: "reload".into() })]
+                vec![Effect::Broadcast(ServerMsg::Module {
+                    module: Box::new(engine.module().clone()),
+                    state: engine.state().clone(),
+                })]
             }
             Cmd::Shutdown(done) => {
                 engine.release_all();

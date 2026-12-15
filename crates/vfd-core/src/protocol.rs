@@ -66,6 +66,8 @@ pub enum ServerMsg {
         module: Box<Module>,
         state: HashMap<String, Value>,
     },
+    /// The active module changed; panels rebuild in place.
+    Module { module: Box<Module>, state: HashMap<String, Value> },
     /// Another device (or this one) changed a shared value.
     State { id: String, value: Value },
     /// Something was fired; panels show it in the log strip.
