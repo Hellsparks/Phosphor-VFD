@@ -4,41 +4,22 @@
   <meta charset="utf-8">
   <title>Phosphor VFD</title>
   <link rel="stylesheet" href="host.css">
-  <script src="host.js" defer></script>
+  <script type="module" src="main.js"></script>
 </head>
 <body>
   <main class="scr">
     <header class="head">
       <span class="title">PHOSPHOR VFD</span>
       <span class="sub">// HOST</span>
+      <nav class="tabs" id="tabs"></nav>
       <span class="spacer"></span>
       <span class="sub" id="clients">0 PANELS</span>
     </header>
-
-    <section class="grid">
-      <div class="box">
-        <div class="hd">STATUS<b>01</b></div>
-        <dl id="status"></dl>
-        <p class="warn" id="output-warn" hidden></p>
-      </div>
-
-      <div class="box">
-        <div class="hd">TAILSCALE HTTPS<b>02</b></div>
-        <div id="ts" class="link">
-          <p class="dim">Looking for Tailscale ...</p>
-        </div>
-      </div>
-
-      <div class="box">
-        <div class="hd">LOCAL NETWORK<b>03</b></div>
-        <div id="lan" class="link"></div>
-        <p class="dim">Plain HTTP: works for pressing buttons, but phones cannot install the panel or keep the screen awake.</p>
-      </div>
-    </section>
-
+    <div id="pending" class="banner" hidden></div>
+    <div id="pages" class="pages"></div>
     <footer class="foot">
       <button class="key" id="open-local">OPEN PANEL ON THIS PC</button>
-      <button class="key" id="refresh">REFRESH</button>
+      <span class="toast" id="toast"></span>
       <span class="spacer"></span>
       <span class="dim">Close this window to keep running in the tray.</span>
     </footer>

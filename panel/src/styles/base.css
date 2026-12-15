@@ -137,3 +137,13 @@
   }
   .vfd-input:focus { outline: 1px solid var(--vfd-fg); }
 }
+
+@layer base {
+  html:has(body.sg), body.sg { overflow: auto; height: auto; }
+  body.sg #app { height: auto; display: flex; flex-direction: column; gap: 16px; padding: 16px; }
+  .sg-skin { height: auto; }
+  .sg-screen { height: auto; padding: 14px 16px 20px; }
+  .sg-grid { display: flex; flex-wrap: wrap; gap: 22px 18px; align-items: flex-end; padding-top: 12px; }
+  .sg-item { margin: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .sg-item figcaption { font: 400 10px var(--vfd-mono); color: var(--vfd-dim); letter-spacing: 0.08em; }
+}

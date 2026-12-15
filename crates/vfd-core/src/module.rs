@@ -41,6 +41,10 @@ pub enum ControlKind {
     Slider,
     /// Four directional pads.
     Dpad,
+    /// Rotary dial bound to an axis. Drag up/down or around to turn.
+    Knob,
+    /// Minus/plus pair; `dirs.down` is minus, `dirs.up` is plus.
+    Stepper,
     /// Section header text, not interactive.
     Label,
 }
@@ -282,18 +286,21 @@ fn check_control(c: &Control) -> Result<(), ModuleError> {
     let bad = |m: &str| Err(ModuleError::Invalid(format!("control {:?}: {m}", c.id)));
     check_output(&c.output, &c.id)?;
     match c.kind {
-        ControlKind::Slider => {
+        ControlKind::Slider | ControlKind::Knob => {
             if !matches!(c.output, Output::Axis { .. }) {
-                return bad("slider output must be an axis");
+                return bad("slider and knob output must be an axis");
             }
             if !(0.0..=1.0).contains(&c.initial) {
-                return bad("slider initial must be 0.0-1.0");
+                return bad("initial must be 0.0-1.0");
             }
         }
-        ControlKind::Dpad => {
+        ControlKind::Dpad | ControlKind::Stepper => {
             let Some(dirs) = &c.dirs else {
-                return bad("dpad needs dirs");
+                return bad("dpad and stepper need dirs");
             };
+            if c.kind == ControlKind::Stepper && (dirs.up.is_none() || dirs.down.is_none()) {
+                return bad("stepper needs dirs.up (plus) and dirs.down (minus)");
+            }
             for o in dirs.iter() {
                 check_output(o, &c.id)?;
                 if o.is_analog() {
@@ -304,7 +311,7 @@ fn check_control(c: &Control) -> Result<(), ModuleError> {
         ControlKind::Label => {}
         _ => {
             if c.output.is_analog() {
-                return bad("only sliders can drive an axis");
+                return bad("only sliders and knobs can drive an axis");
             }
         }
     }

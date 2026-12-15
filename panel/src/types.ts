@@ -11,7 +11,7 @@ export type Output =
   | { out: 'macro'; steps: { keys: string[] }[] }
   | { out: 'none' }
 
-export type ControlKind = 'button' | 'toggle' | 'hold' | 'rocker' | 'slider' | 'dpad' | 'label'
+export type ControlKind = 'button' | 'toggle' | 'hold' | 'rocker' | 'slider' | 'dpad' | 'knob' | 'stepper' | 'label'
 
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Canvas { w: number; h: number }
@@ -50,7 +50,7 @@ export interface Module {
 export type Value = boolean | number
 
 export type ClientMsg =
-  | { t: 'hello'; key: string; device: string }
+  | { t: 'hello'; key: string; device: string; token: string }
   | { t: 'press'; id: string; down: boolean }
   | { t: 'toggle'; id: string; on: boolean }
   | { t: 'axis'; id: string; v: number }
@@ -62,6 +62,7 @@ export type ServerMsg =
   | { t: 'state'; id: string; value: Value }
   | { t: 'fired'; label: string }
   | { t: 'pong'; n: number }
+  | { t: 'pending'; id: string }
   | { t: 'error'; msg: string }
 
 /** Short code shown on a control, e.g. JOY 04, AXIS Z, KEY ALT+D. */

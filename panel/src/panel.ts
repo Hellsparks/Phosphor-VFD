@@ -79,13 +79,28 @@ export class Panel {
     }
   }
 
+  private pendingShown = false
+
   onLink(s: LinkState) {
     this.root.dataset.link = s
+    if (s === 'pending') {
+      this.pendingShown = true
+      this.overlay.replaceChildren(
+        h('div', { class: 'vfd-hd' }, 'AWAITING APPROVAL', h('b', {}, '00')),
+        h('p', {}, `DEVICE ID  ${this.link.pendingId.toUpperCase()}`),
+        h('p', {}, 'ACCEPT THIS DEVICE IN THE HOST APP (DEVICES PAGE).'),
+        h('p', {}, 'YOU ONLY HAVE TO DO THIS ONCE.'),
+      )
+      this.overlay.hidden = false
+    } else if (this.pendingShown && s === 'linked') {
+      this.pendingShown = false
+      this.overlay.hidden = true
+    }
     const rtt = Math.round(this.link.rttMs)
     const bars = s !== 'linked' ? 0 : rtt < 20 ? 4 : rtt < 50 ? 3 : rtt < 120 ? 2 : 1
     this.signal.dataset.bars = String(bars)
     this.linkText.textContent =
-      s === 'linked' ? `LINK ${String(rtt).padStart(2, '0')}MS` : s === 'denied' ? 'KEY REJECTED' : s === 'lost' ? 'NO LINK' : 'LINKING'
+      s === 'linked' ? `LINK ${String(rtt).padStart(2, '0')}MS` : s === 'denied' ? 'REJECTED' : s === 'pending' ? 'AWAITING HOST' : s === 'lost' ? 'NO LINK' : 'LINKING'
   }
 
   private go(delta: number) {

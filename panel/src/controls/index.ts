@@ -1,8 +1,10 @@
 import type { ControlKind } from '../types'
 import { button } from './button'
 import { dpad } from './dpad'
+import { knob } from './knob'
 import { label } from './label'
 import { slider } from './slider'
+import { stepper } from './stepper'
 import { toggle } from './toggle'
 import type { ControlFactory } from './types'
 
@@ -14,6 +16,8 @@ export const controls: Record<ControlKind, ControlFactory> = {
   rocker: toggle,
   slider,
   dpad,
+  knob,
+  stepper,
   label,
 }
 

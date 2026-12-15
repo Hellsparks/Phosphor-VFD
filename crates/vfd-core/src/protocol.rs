@@ -11,8 +11,14 @@ use crate::output::HatDir;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum ClientMsg {
-    /// First message. `key` is the access key from the pairing link.
-    Hello { key: String, device: String },
+    /// First message. `key` is the access key from the pairing link,
+    /// `device` a display name, `token` a random id the panel keeps forever.
+    Hello {
+        key: String,
+        device: String,
+        #[serde(default)]
+        token: String,
+    },
     /// Button or hold went down/up.
     Press { id: String, down: bool },
     /// Toggle or rocker changed.
@@ -48,6 +54,8 @@ pub enum ServerMsg {
     /// Something was fired; panels show it in the log strip.
     Fired { label: String },
     Pong { n: u64 },
+    /// Key was fine; waiting for someone to approve this device on the host.
+    Pending { id: String },
     Error { msg: String },
 }
 

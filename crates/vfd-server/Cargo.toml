@@ -20,8 +20,10 @@ futures-util.workspace = true
 rust-embed = "8"
 mime_guess = "2"
 getrandom = "0.4"
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
+tempfile = "3.27.0"
 tokio-tungstenite = "0.30"
 
 [[bin]]

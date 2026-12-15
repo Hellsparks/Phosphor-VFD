@@ -1,0 +1,13 @@
+@layer controls {
+  .vfd-ctl[data-kind='knob'] { padding: 6px 4px 8px; gap: 2px; border-color: transparent; background: none; }
+  .vfd-dial { flex: 1; min-height: 0; width: 100%; touch-action: none; cursor: ns-resize; }
+  .vfd-tick { stroke: rgb(var(--vfd-fg-rgb) / 0.18); stroke-width: 2.4; }
+  .vfd-tick[data-lit='1'] { stroke: var(--vfd-fg); }
+  .vfd-cap { fill: #07100e; stroke: rgb(var(--vfd-fg-rgb) / 0.35); stroke-width: 1.2; }
+  .vfd-needle { stroke: var(--vfd-fg-hi); stroke-width: 3; stroke-linecap: square; }
+  .vfd-ctl[data-kind='knob'] .vfd-readout { font: 400 13px var(--vfd-mono); color: var(--vfd-dim); letter-spacing: 0.1em; }
+  .vfd-ctl[data-kind='knob'][data-state='active'] .vfd-readout { color: var(--vfd-fg); }
+  .vfd-ctl[data-kind='knob'][data-state='active'] .vfd-cap { stroke: var(--vfd-fg); }
+  .vfd-ctl[data-kind='knob'] .vfd-lbl { font-size: 13px; letter-spacing: 0.16em; }
+  .vfd-ctl[data-kind='knob'] .vfd-out { position: static; }
+}

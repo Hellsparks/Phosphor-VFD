@@ -1,6 +1,6 @@
 import type { ClientMsg, ServerMsg } from './types'
 
-export type LinkState = 'connecting' | 'linked' | 'lost' | 'denied'
+export type LinkState = 'connecting' | 'pending' | 'linked' | 'lost' | 'denied'
 
 /**
  * One WebSocket to the host with automatic reconnect and a latency probe.
@@ -10,6 +10,10 @@ export type LinkState = 'connecting' | 'linked' | 'lost' | 'denied'
 export class Link {
   state: LinkState = 'connecting'
   rttMs = 0
+  /** Why the host refused us, when state is 'denied'. */
+  reason = ''
+  /** Short id the host shows while this device waits for approval. */
+  pendingId = ''
   private ws?: WebSocket
   private retry = 0
   private pingN = 0
@@ -19,6 +23,7 @@ export class Link {
   constructor(
     private key: string,
     private device: string,
+    private token: string,
     private onMessage: (m: ServerMsg) => void,
     private onState: (s: LinkState) => void,
   ) {}
@@ -28,15 +33,21 @@ export class Link {
     const ws = new WebSocket(`${proto}://${location.host}/ws`)
     this.ws = ws
     this.set('connecting')
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', key: this.key, device: this.device }))
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', key: this.key, device: this.device, token: this.token }))
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data) as ServerMsg
       if (m.t === 'welcome') {
         this.retry = 0
         this.set('linked')
         this.startPing()
-      } else if (m.t === 'error' && m.msg === 'bad key') {
+      } else if (m.t === 'pending') {
+        this.pendingId = m.id
+        this.set('pending')
+        return
+      } else if (m.t === 'error' && ['bad key', 'denied', 'update panel'].includes(m.msg)) {
+        this.reason = m.msg
         this.set('denied')
+        return
       } else if (m.t === 'pong') {
         const sent = this.pingSent.get(m.n)
         if (sent !== undefined) {

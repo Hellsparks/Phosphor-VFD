@@ -7,10 +7,13 @@ use tauri::menu::{MenuBuilder, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
-use vfd_server::{net::Links, Config, ServerHandle, Status, DEFAULT_PORT};
+use vfd_server::devices::DeviceList;
+use vfd_server::library::{Library, ModuleInfo};
+use vfd_server::{net::Links, Config, Monitor, ServerHandle, Status, TestCmd, DEFAULT_PORT};
 
 struct Host {
     server: ServerHandle,
+    library: Library,
 }
 
 fn load_or_create_key(dir: &PathBuf) -> String {
@@ -79,6 +82,100 @@ async fn enable_tailscale_https(host: State<'_, Host>) -> Result<String, String>
     .map_err(|e| e.to_string())?
 }
 
+/// Fire one output from the TEST page (optionally after a delay for binding).
+#[tauri::command]
+async fn test_output(host: State<'_, Host>, cmd: TestCmd) -> Result<(), String> {
+    host.server.test(cmd).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn monitor(host: State<'_, Host>) -> Result<Monitor, String> {
+    host.server.monitor().await.ok_or_else(|| "server stopped".into())
+}
+
+#[tauri::command]
+fn key_names() -> Vec<&'static str> {
+    vfd_core::keys::KEYS.iter().map(|k| k.name).collect()
+}
+
+#[tauri::command]
+fn platform() -> &'static str {
+    std::env::consts::OS
+}
+
+#[derive(serde::Serialize)]
+struct Modules {
+    active: String,
+    modules: Vec<ModuleInfo>,
+}
+
+#[tauri::command]
+fn modules(host: State<'_, Host>) -> Modules {
+    Modules { active: host.library.active_id(), modules: host.library.list() }
+}
+
+/// Import a module file picked in the host window (bytes from a file input).
+#[tauri::command]
+fn import_module(host: State<'_, Host>, bytes: Vec<u8>) -> Result<ModuleInfo, String> {
+    host.library.import(&bytes).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn activate_module(host: State<'_, Host>, id: String) -> Result<(), String> {
+    let m = host.library.set_active(&id).map_err(|e| e.to_string())?;
+    host.server.load_module(m).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn delete_module(host: State<'_, Host>, id: String) -> Result<(), String> {
+    let was_active = host.library.active_id() == id;
+    host.library.delete(&id).map_err(|e| e.to_string())?;
+    if was_active {
+        host.server.load_module(host.library.active()).await;
+    }
+    Ok(())
+}
+
+/// Write the module as JSON into the Downloads folder and return the path.
+#[tauri::command]
+fn export_module(app: AppHandle, host: State<'_, Host>, id: String) -> Result<String, String> {
+    let text = host.library.export(&id).map_err(|e| e.to_string())?;
+    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    let path = dir.join(format!("{}.vfd.json", vfd_server::library::safe_id(&id)));
+    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    Ok(path.display().to_string())
+}
+
+#[tauri::command]
+fn devices(host: State<'_, Host>) -> DeviceList {
+    host.server.devices()
+}
+
+#[tauri::command]
+fn decide_device(host: State<'_, Host>, id: String, approve: bool) -> bool {
+    host.server.decide_device(&id, approve)
+}
+
+#[tauri::command]
+fn forget_device(host: State<'_, Host>, id: String) -> bool {
+    host.server.forget_device(&id)
+}
+
+/// Turning approval off is remembered in `<config>/open-mode`.
+#[tauri::command]
+fn set_require_approval(app: AppHandle, host: State<'_, Host>, on: bool) -> Result<(), String> {
+    let flag = app.path().app_config_dir().map_err(|e| e.to_string())?.join("open-mode");
+    if on {
+        let _ = std::fs::remove_file(flag);
+    } else {
+        std::fs::write(flag, "approval off\n").map_err(|e| e.to_string())?;
+    }
+    host.server.set_require_approval(on);
+    Ok(())
+}
+
 #[tauri::command]
 fn local_url(host: State<'_, Host>) -> String {
     format!("http://localhost:{}/?k={}", host.server.addr.port(), host.server.access_key)
@@ -116,7 +213,20 @@ pub fn run() {
             qr_svg,
             enable_tailscale_https,
             open_url,
-            local_url
+            local_url,
+            test_output,
+            monitor,
+            key_names,
+            platform,
+            modules,
+            import_module,
+            activate_module,
+            delete_module,
+            export_module,
+            devices,
+            decide_device,
+            forget_device,
+            set_require_approval
         ])
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
@@ -127,8 +237,24 @@ pub fn run() {
             } else {
                 vfd_output::open_default()
             };
-            let server = tauri::async_runtime::block_on(vfd_server::start(Config::new(port, key), out))?;
-            app.manage(Host { server });
+            let library = Library::open(&dir)?;
+            let mut config = Config::new(port, key);
+            config.module = library.active();
+            config.require_approval = !dir.join("open-mode").exists();
+            config.devices_file = Some(dir.join("devices.json"));
+            let server = tauri::async_runtime::block_on(vfd_server::start(config, out))?;
+
+            // Bring the window up when a new device asks to be approved.
+            let mut pending = server.watch_pending();
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                while pending.changed().await.is_ok() {
+                    if *pending.borrow() > 0 {
+                        show_main(&handle);
+                    }
+                }
+            });
+            app.manage(Host { server, library });
 
             let open = MenuItem::with_id(app, "open", "Show host window", true, None::<&str>)?;
             let panel = MenuItem::with_id(app, "panel", "Open panel on this PC", true, None::<&str>)?;

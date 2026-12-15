@@ -17,16 +17,16 @@
     touch-action: none;
   }
   /* corner brackets */
-  .vfd-ctl:not([data-kind='slider'], [data-kind='dpad'])::before,
-  .vfd-ctl:not([data-kind='slider'], [data-kind='dpad'])::after {
+  .vfd-ctl:not([data-kind='slider'], [data-kind='dpad'], [data-kind='knob'], [data-kind='stepper'])::before,
+  .vfd-ctl:not([data-kind='slider'], [data-kind='dpad'], [data-kind='knob'], [data-kind='stepper'])::after {
     content: '';
     position: absolute;
     width: var(--vfd-bracket);
     height: var(--vfd-bracket);
     border: 0 solid var(--vfd-fg);
   }
-  .vfd-ctl:not([data-kind='slider'], [data-kind='dpad'])::before { top: -1px; left: -1px; border-top-width: 2px; border-left-width: 2px; }
-  .vfd-ctl:not([data-kind='slider'], [data-kind='dpad'])::after { bottom: -1px; right: -1px; border-bottom-width: 2px; border-right-width: 2px; }
+  .vfd-ctl:not([data-kind='slider'], [data-kind='dpad'], [data-kind='knob'], [data-kind='stepper'])::before { top: -1px; left: -1px; border-top-width: 2px; border-left-width: 2px; }
+  .vfd-ctl:not([data-kind='slider'], [data-kind='dpad'], [data-kind='knob'], [data-kind='stepper'])::after { bottom: -1px; right: -1px; border-bottom-width: 2px; border-right-width: 2px; }
 
   .vfd-lbl { pointer-events: none; }
   .vfd-out {

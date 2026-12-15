@@ -8,13 +8,13 @@
 //! same button only release it when both let go, and a disconnecting device
 //! releases everything it held.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 
 use vfd_core::module::{Control, ControlKind, LatchMode};
 use vfd_core::output::MacroStep;
 use vfd_core::protocol::{ClientMsg, ServerMsg, Value};
-use vfd_core::{HatDir, Key, Module, Output};
+use vfd_core::{Axis, HatDir, Key, Module, Output};
 use vfd_output::OutputSink;
 
 pub const TAP_MS: u64 = 40;
@@ -40,6 +40,33 @@ pub enum Effect {
     Broadcast(ServerMsg),
     /// Release `line` for `owner` after the delay.
     After(Duration, Owner, Vec<Line>, bool),
+    /// Set an axis after the delay (bind helper sweeps).
+    AxisAfter(Duration, u8, Axis, f32),
+}
+
+/// A manual output test from the host window.
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+pub struct TestCmd {
+    pub output: Output,
+    /// Wait this long before firing, so you can tab into the game's bind menu.
+    #[serde(default)]
+    pub delay_ms: u32,
+    /// For axes: set this value now. Without it the axis gets a full sweep.
+    #[serde(default)]
+    pub value: Option<f32>,
+}
+
+/// What the virtual devices are doing right now.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+pub struct Monitor {
+    /// `(device, button)` pairs currently held.
+    pub buttons: Vec<(u8, u8)>,
+    /// `(device, hat, dir)` currently pressed.
+    pub hats: Vec<(u8, u8, HatDir)>,
+    /// Key names currently held.
+    pub keys: Vec<String>,
+    /// Last value written to each axis, `0.0..=1.0`.
+    pub axes: Vec<(u8, Axis, f32)>,
 }
 
 pub struct Engine {
@@ -47,6 +74,7 @@ pub struct Engine {
     out: Box<dyn OutputSink>,
     state: HashMap<String, Value>,
     holds: HashMap<Line, Vec<Owner>>,
+    axes: BTreeMap<(u8, Axis), f32>,
     next_timer: u64,
 }
 
@@ -61,7 +89,7 @@ fn lines_of(o: &Output) -> Vec<Line> {
 
 impl Engine {
     pub fn new(module: Module, out: Box<dyn OutputSink>) -> Self {
-        let mut e = Engine { module, out, state: HashMap::new(), holds: HashMap::new(), next_timer: 1 };
+        let mut e = Engine { module, out, state: HashMap::new(), holds: HashMap::new(), axes: BTreeMap::new(), next_timer: 1 };
         e.apply_initial_state();
         e
     }
@@ -77,6 +105,73 @@ impl Engine {
     }
     pub fn capabilities(&self) -> vfd_output::Capabilities {
         self.out.capabilities()
+    }
+
+    pub fn monitor(&self) -> Monitor {
+        let mut m = Monitor::default();
+        for line in self.holds.keys() {
+            match *line {
+                Line::Joy { device, button } => m.buttons.push((device, button)),
+                Line::Hat { device, hat, dir } => m.hats.push((device, hat, dir)),
+                Line::Key(k) => m.keys.push(k.name().to_string()),
+            }
+        }
+        m.buttons.sort_unstable();
+        m.keys.sort();
+        m.axes = self.axes.iter().map(|(&(d, a), &v)| (d, a, v)).collect();
+        m
+    }
+
+    /// Fire an output directly, outside any module control.
+    pub fn test(&mut self, t: TestCmd) -> Vec<Effect> {
+        let mut fx = Vec::new();
+        let delay = Duration::from_millis(t.delay_ms.min(10_000) as u64);
+        match &t.output {
+            Output::Axis { device, axis, invert } => match t.value {
+                Some(v) if delay.is_zero() => {
+                    let v = if *invert { 1.0 - v } else { v };
+                    self.write_axis(*device, *axis, v);
+                }
+                v => {
+                    // Sweep so the game's bind menu sees a big movement, then park.
+                    let park = v.unwrap_or(0.5);
+                    let steps = [0.5, 0.8, 1.0, 0.6, 0.2, 0.0, park];
+                    for (i, v) in steps.into_iter().enumerate() {
+                        let v = if *invert { 1.0 - v } else { v };
+                        fx.push(Effect::AxisAfter(delay + Duration::from_millis(80 * i as u64), *device, *axis, v));
+                    }
+                }
+            },
+            Output::Macro { steps } => {
+                let steps = steps.clone();
+                let before = fx.len();
+                self.run_macro(&steps, &mut fx);
+                for f in &mut fx[before..] {
+                    if let Effect::After(d, ..) = f {
+                        *d += delay;
+                    }
+                }
+            }
+            Output::None => return fx,
+            o => self.tap(lines_of(o), delay, &mut fx),
+        }
+        fx.push(Effect::Broadcast(ServerMsg::Fired {
+            label: format!("TEST {}", t.output.short_label()),
+        }));
+        fx
+    }
+
+    /// Called by the driver when an [`Effect::AxisAfter`] comes due.
+    pub fn axis_fired(&mut self, device: u8, axis: Axis, v: f32) {
+        self.write_axis(device, axis, v);
+    }
+
+    fn write_axis(&mut self, device: u8, axis: Axis, v: f32) {
+        let v = if v.is_finite() { v.clamp(0.0, 1.0) } else { return };
+        self.axes.insert((device, axis), v);
+        if let Err(e) = self.out.axis(device, axis, v) {
+            tracing::warn!("axis {axis:?}: {e}");
+        }
     }
 
     /// Replace the module. Releases everything first.
@@ -98,7 +193,7 @@ impl Engine {
                         self.hold(Owner::Latch(c.id.clone()), &lines_of(&c.output), true);
                     }
                 }
-                ControlKind::Slider => {
+                ControlKind::Slider | ControlKind::Knob => {
                     self.state.insert(c.id.clone(), Value::Level(c.initial));
                     self.set_axis(&c, c.initial);
                 }
@@ -206,10 +301,7 @@ impl Engine {
     fn set_axis(&mut self, c: &Control, v: f32) {
         if let Output::Axis { device, axis, invert } = c.output {
             let v = v.clamp(0.0, 1.0);
-            let v = if invert { 1.0 - v } else { v };
-            if let Err(e) = self.out.axis(device, axis, v) {
-                tracing::warn!("axis {}: {e}", c.id);
-            }
+            self.write_axis(device, axis, if invert { 1.0 - v } else { v });
         }
     }
 
@@ -261,13 +353,13 @@ impl Engine {
                 fx.push(Effect::Broadcast(ServerMsg::State { id: c.id.clone(), value: Value::On(on) }));
                 fx.push(Self::fired(&c, if on { "ON" } else { "OFF" }));
             }
-            (ControlKind::Slider, ClientMsg::Axis { v, .. }) => {
+            (ControlKind::Slider | ControlKind::Knob, ClientMsg::Axis { v, .. }) => {
                 let v = if v.is_finite() { v.clamp(0.0, 1.0) } else { return fx };
                 self.set_axis(&c, v);
                 self.state.insert(c.id.clone(), Value::Level(v));
                 fx.push(Effect::Broadcast(ServerMsg::State { id: c.id.clone(), value: Value::Level(v) }));
             }
-            (ControlKind::Dpad, ClientMsg::Dir { dir, down, .. }) => {
+            (ControlKind::Dpad | ControlKind::Stepper, ClientMsg::Dir { dir, down, .. }) => {
                 if let Some(o) = c.dirs.as_ref().and_then(|d| d.get(dir)) {
                     let o = o.clone();
                     self.hold(Owner::Conn(conn), &lines_of(&o), down);
@@ -290,7 +382,6 @@ impl Engine {
 mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
-    use vfd_core::Axis;
     use vfd_output::{Capabilities, Result};
 
     #[derive(Clone, Default)]
@@ -415,6 +506,38 @@ mod tests {
         assert!(fx.iter().any(|f| matches!(f, Effect::Broadcast(ServerMsg::State { .. }))));
         e.handle(1, ClientMsg::Axis { id: "thr".into(), v: f32::NAN });
         assert!(rec.take().is_empty());
+    }
+
+    #[test]
+    fn test_tap_with_delay_and_monitor() {
+        let (mut e, rec) = engine();
+        let fx = e.test(TestCmd { output: Output::JoyButton { device: 1, button: 40 }, delay_ms: 3000, value: None });
+        assert!(rec.take().is_empty(), "nothing fires before the delay");
+        let downs: Vec<_> = fx.iter().filter(|f| matches!(f, Effect::After(_, _, _, true))).collect();
+        assert!(matches!(downs[0], Effect::After(d, ..) if *d == Duration::from_secs(3)));
+        let mut timers: Vec<_> = fx
+            .into_iter()
+            .filter_map(|f| match f { Effect::After(d, o, l, down) => Some((d, o, l, down)), _ => None })
+            .collect();
+        timers.sort_by_key(|t| t.0);
+        let (_, o, l, down) = timers.remove(0);
+        e.timer_fired(o, l, down);
+        assert_eq!(rec.take(), vec!["j1b40+"]);
+        assert!(e.monitor().buttons.contains(&(1, 40)));
+        let (_, o, l, down) = timers.remove(0);
+        e.timer_fired(o, l, down);
+        assert!(!e.monitor().buttons.contains(&(1, 40)));
+    }
+
+    #[test]
+    fn test_axis_sweeps_and_sets() {
+        let (mut e, rec) = engine();
+        let fx = e.test(TestCmd { output: Output::Axis { device: 1, axis: Axis::Rx, invert: false }, delay_ms: 0, value: None });
+        let sweeps = fx.iter().filter(|f| matches!(f, Effect::AxisAfter(..))).count();
+        assert!(sweeps >= 5);
+        e.test(TestCmd { output: Output::Axis { device: 1, axis: Axis::Rx, invert: false }, delay_ms: 0, value: Some(0.25) });
+        assert_eq!(rec.take(), vec!["j1Rx=0.25"]);
+        assert!(e.monitor().axes.contains(&(1, Axis::Rx, 0.25)));
     }
 
     #[test]

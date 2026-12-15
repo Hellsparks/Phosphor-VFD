@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::keys::Key;
 
 /// Joystick axis. Names follow DirectInput / Linux evdev conventions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Axis {
     X,

@@ -1,0 +1,17 @@
+@layer controls {
+  .vfd-ctl[data-kind='stepper'] { flex-direction: row; padding: 0; gap: 0; align-items: stretch; }
+  .vfd-step {
+    flex: 0 0 28%;
+    border: 0;
+    background: rgb(var(--vfd-fg-rgb) / 0.06);
+    color: var(--vfd-fg);
+    font: 600 26px var(--vfd-font);
+    touch-action: none;
+  }
+  .vfd-step[data-dir='down'] { border-right: 1px solid var(--vfd-line); }
+  .vfd-step[data-dir='up'] { border-left: 1px solid var(--vfd-line); }
+  .vfd-step[data-state='pressed'] { background: var(--vfd-fg); color: var(--vfd-ink); }
+  .vfd-step:disabled { opacity: 0.3; }
+  .vfd-step-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .vfd-ctl[data-kind='stepper'] .vfd-out { position: static; }
+}

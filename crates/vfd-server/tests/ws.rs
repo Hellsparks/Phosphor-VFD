@@ -57,7 +57,7 @@ async fn hello_press_and_bad_key() {
 
     // right key gets the module
     let (mut ws, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
-    ws.send(Message::text(r#"{"t":"hello","key":"testkey-testkey-1234","device":"test"}"#))
+    ws.send(Message::text(r#"{"t":"hello","key":"testkey-testkey-1234","device":"test","token":"tok-0123456789abcdef"}"#))
         .await
         .unwrap();
     let welcome = next_json(&mut ws).await;
@@ -89,4 +89,43 @@ async fn hello_press_and_bad_key() {
     let status = server.status().await.unwrap();
     assert_eq!(status.clients, 0);
     server.shutdown().await;
+}
+
+#[tokio::test]
+async fn new_device_waits_for_approval() {
+    let mut cfg = Config::new(0, "testkey-testkey-1234".into());
+    cfg.bind = "127.0.0.1:0".parse().unwrap();
+    cfg.require_approval = true;
+    let server = start(cfg, Box::new(Rec::default())).await.unwrap();
+    let url = format!("ws://{}/ws", server.addr);
+    let hello = r#"{"t":"hello","key":"testkey-testkey-1234","device":"ipad","token":"abcdef-0123456789xyz"}"#;
+
+    // old panels without a token are told to update
+    let (mut old, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    old.send(Message::text(r#"{"t":"hello","key":"testkey-testkey-1234","device":"x"}"#)).await.unwrap();
+    assert_eq!(next_json(&mut old).await["msg"], "update panel");
+
+    // denied
+    let (mut ws, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    ws.send(Message::text(hello)).await.unwrap();
+    assert_eq!(next_json(&mut ws).await["t"], "pending");
+    assert_eq!(server.devices().pending.len(), 1);
+    assert!(server.decide_device("abcdef", false));
+    assert_eq!(next_json(&mut ws).await["msg"], "denied");
+
+    // approved, then remembered
+    let (mut ws, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    ws.send(Message::text(hello)).await.unwrap();
+    assert_eq!(next_json(&mut ws).await["t"], "pending");
+    server.decide_device("abcdef", true);
+    assert_eq!(next_json(&mut ws).await["t"], "welcome");
+    drop(ws);
+
+    let (mut ws, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    ws.send(Message::text(hello)).await.unwrap();
+    assert_eq!(next_json(&mut ws).await["t"], "welcome");
+
+    // forgetting closes the live connection
+    assert!(server.forget_device("abcdef"));
+    assert_eq!(next_json(&mut ws).await["msg"], "denied");
 }
