@@ -41,7 +41,7 @@ jobs:
         with:
           projectPath: host
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          releaseName: Phosphor VFD ${{ github.ref_name }}
+          releaseName: Phosphor VFD __VERSION__
           releaseDraft: true
           releaseBody: See the assets below. Linux AppImage and Windows update themselves; pacman and .deb installs update through their package.
           args: --bundles ${{ matrix.bundles }}
