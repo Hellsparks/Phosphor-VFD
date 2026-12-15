@@ -80,3 +80,11 @@
   .page-fill { height: 100%; }
   .editor-frame { width: 100%; height: 100%; min-height: 480px; border: 1px solid rgb(var(--fg-rgb) / .25); background: #040706; }
 }
+
+@layer base {
+  .modal { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / .65); z-index: 50; }
+  .modal .box { width: min(520px, 90vw); padding: 16px 18px; background: #070b0a; box-shadow: 0 0 0 1px rgb(var(--fg-rgb) / .4), 0 10px 40px rgb(0 0 0 / .7); }
+  .modal .body { display: grid; gap: 8px; margin: 10px 0 14px; color: var(--hi); font: 400 13px/1.5 var(--mono); }
+  .modal .notes { max-height: 200px; overflow: auto; margin: 0; padding: 8px; white-space: pre-wrap; color: var(--dim); border: 1px solid rgb(var(--fg-rgb) / .2); }
+  .modal .row { display: flex; justify-content: flex-end; gap: 8px; }
+}

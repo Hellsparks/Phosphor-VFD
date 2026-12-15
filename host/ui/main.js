@@ -5,6 +5,7 @@ import * as test from './test.js'
 import * as modules from './modules.js'
 import * as devices from './devices.js'
 import * as edit from './edit.js'
+import * as update from './update.js'
 
 const pages = { LINK: link, TEST: test, EDIT: edit, MODULES: modules, DEVICES: devices }
 const mounted = {}
@@ -49,3 +50,6 @@ async function watchPending() {
 setInterval(watchPending, 1000)
 
 $('open-local').addEventListener('click', async () => invoke('open_url', { url: await invoke('local_url') }))
+
+update.start()
+$('check-update').addEventListener('click', () => update.checkNow())

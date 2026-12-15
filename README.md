@@ -1,70 +1,59 @@
 # Phosphor VFD
 
-> **v2 (Rust + Tauri, virtual joystick) is in progress on this branch.** See [docs/v2.md](docs/v2.md). The text below describes v1.
+Touch cockpit panels for Star Citizen and other flight and space sims. Your phone or tablet
+becomes a VFD-style button deck; your gaming PC sees a **virtual joystick** (56 buttons,
+8 axes, 2 hats) plus a keyboard, so you bind it in the game like any other stick. With Star
+Citizen's telemetry on, switches, lamps and gauges show what the ship is really doing.
 
-A self-hosted GameGlass replacement for Star Citizen. Runs a local web server on your gaming PC; your phone, tablet, or second screen loads a touch panel of buttons and sliders that fire keystrokes into the game.
+![Panel](docs/images/panel-ship-status.png)
 
-## Features
+- **Linux and Windows.** uinput on Linux (works with Wine/Proton), vJoy on Windows.
+- **Pair by QR code**, approve new devices in the host window, optional HTTPS through Tailscale.
+- **Layout editor** in the host and in any browser: drag, resize, bind, test with a countdown.
+- **Game feedback**: gear, lights, IFCS modes, fuel, shields and more from Star Citizen.
+- **Nine skins** inspired by ship makers, built on a layered CSS token framework.
+- **Updates itself** (AppImage and Windows) when a new release is published.
 
-- **Touch panels** — tap buttons, toggle switches, hold keys, drag sliders
-- **Layout editor** — drag-and-drop canvas to build your own panels, export as `.schelm`
-- **Module system** — import/export `.schelm` ZIP modules; share panels with friends
-- **SC keybind import** — import your `layout_exported.xml` so buttons resolve to your actual keys
-- **PWA** — installs to home screen on Android and iOS for fullscreen use
-- **Tools tab** — embedded Cornerstone Universal Item Finder
-- **Cross-platform** — Linux (evdev/uinput) and Windows (pynput) input backends
+## Install
 
-## Quick start
+| System | Get it |
+|---|---|
+| Arch / CachyOS | `cd packaging/arch; and makepkg -si` |
+| Debian / Ubuntu | `.deb` from [Releases](https://github.com/Hellsparks/Phosphor-VFD/releases) |
+| Any Linux | `.AppImage` from [Releases](https://github.com/Hellsparks/Phosphor-VFD/releases), plus the udev rule |
+| Windows | vJoy 2.2.2.0, then the `-setup.exe` from [Releases](https://github.com/Hellsparks/Phosphor-VFD/releases) |
 
-**Requirements:** Node 20+, Python 3.11+, npm
+Step by step: [Install on Linux](https://github.com/Hellsparks/Phosphor-VFD/wiki/Install-Linux),
+[Install on Windows](https://github.com/Hellsparks/Phosphor-VFD/wiki/Install-Windows).
 
-```bash
-# 1. Install dependencies
-npm install
-npm run install:input      # creates input/.venv and installs python deps
+## Use
 
-# 2. Build the frontend
-npm run build
+1. Start Phosphor VFD and scan the QR code on the LINK page with your tablet.
+2. Approve the device when the host asks.
+3. Bind controls in the game: on the TEST page pick a 3 s delay, click, then click the game's bind field.
 
-# 3. Start the server (serves app + API + fires keystrokes)
-npm run dev -w server
+Everything else is in the **[wiki](https://github.com/Hellsparks/Phosphor-VFD/wiki)**: pairing
+and HTTPS, the editor, every control and output, Star Citizen feedback, themes,
+troubleshooting and building from source. The wiki source is in [`docs/wiki`](docs/wiki).
+
+## Skins
+
+![Skins](docs/images/skins.png)
+
+Make your own: [Themes](https://github.com/Hellsparks/Phosphor-VFD/wiki/Themes). There is an
+AI skill for themes, controls and modules in [`skills/phosphor-panels`](skills/phosphor-panels/SKILL.md).
+
+## Build
+
+```fish
+cd panel; and npm ci; and npm run build; and cd ..
+cargo run -p phosphor-vfd
 ```
 
-Open `http://localhost:8443` in a browser, or `http://<your-LAN-IP>:8443` on your phone.
+Details: [Building from source](https://github.com/Hellsparks/Phosphor-VFD/wiki/Building-from-Source).
 
-### Linux — uinput access
+## License
 
-```bash
-sudo usermod -aG input $USER   # log out and back in after this
-```
-
-### Firewall
-
-```bash
-sudo ufw allow 8443/tcp        # open for LAN access from phone/tablet
-```
-
-## Development
-
-```bash
-npm run dev          # Vite dev server (:5173) + Express server (:8443) concurrently
-```
-
-## Packaging (Tauri)
-
-```bash
-cd app && npx tauri build      # produces AppImage (Linux) + .exe/.msi (Windows)
-```
-
-## Module format
-
-Panels are `.schelm` files — ZIP archives containing `module.json` (layout + bindings), optional `theme.css`, and `assets/`. See `skills/schelm-layout/SKILL.md` for the authoring spec.
-
-## Project structure
-
-```
-app/          Vite + React frontend (controller PWA + layout editor)
-server/       Express backend (API, module library, keybind index)
-input/        Python input sidecar (keypress.py)
-skills/       Companion authoring skill for .schelm modules
-```
+GPL-3.0-or-later. Phosphor VFD is a fan project, not affiliated with or endorsed by Cloud
+Imperium Games. Skins are original designs inspired by in-game manufacturers; no game art or
+logos are used.

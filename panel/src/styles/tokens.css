@@ -36,7 +36,14 @@
 
     /* geometry */
     --vfd-bracket: 7px;
+    --vfd-bracket-w: 2px;
+    --vfd-radius: 0px;
+    --vfd-key-radius: 2px;
+    --vfd-border: 1px;
+    --vfd-weight: 600;
     --vfd-gap: 8px;
     --vfd-scanline-alpha: 0.28;
+    --vfd-screen-edge: #0e1816;
+    --vfd-body: #0a0c0c;
   }
 }

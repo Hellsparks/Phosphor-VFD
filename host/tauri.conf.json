@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Phosphor VFD",
-  "version": "0.2.0",
+  "version": "2.0.0",
   "identifier": "io.github.hellsparks.phosphor-vfd",
   "build": {
     "frontendDist": "ui"
@@ -45,6 +45,18 @@
           "/usr/lib/udev/rules.d/70-phosphor-vfd.rules": "../packaging/linux/70-phosphor-vfd.rules",
           "/usr/lib/modules-load.d/phosphor-vfd-uinput.conf": "../packaging/linux/phosphor-vfd-uinput.conf"
         }
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "REPLACE_WITH_UPDATER_PUBLIC_KEY",
+      "endpoints": [
+        "https://github.com/Hellsparks/Phosphor-VFD/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

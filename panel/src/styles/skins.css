@@ -1,5 +1,105 @@
-/* Manufacturer skins: swap tokens, nothing else. Pick with module "skin". */
+/*
+ * Manufacturer skins. A skin only swaps tokens (see tokens.css), never
+ * layout, so every control works in every skin. Pick one with the module's
+ * "skin" field. The names are fan-made looks inspired by Star Citizen ship
+ * makers; no logos or game art are used, and nothing here is endorsed by CIG.
+ *
+ * Add a skin: copy a block, change the values, add its id to SKINS in
+ * src/skins.ts. Check it at /styleguide.
+ */
 @layer skin {
+  /* Aegis: cold military blue, thin precise lines, sharp corners. */
+  [data-skin='aegis'] {
+    --vfd-fg: #9cd4ff;
+    --vfd-fg-rgb: 156 212 255;
+    --vfd-fg-hi: #eef8ff;
+    --vfd-dim: #6f8fa8;
+    --vfd-dimmer: #3f566a;
+    --vfd-ink: #04101b;
+    --vfd-screen: #03060a;
+    --vfd-screen-edge: #0d1520;
+    --vfd-bezel-top: #1a1f26;
+    --vfd-bezel-bottom: #0e1217;
+    --vfd-key-edge: #2a3440;
+    --vfd-key-fg: #a9bccb;
+    --vfd-bracket: 10px;
+    --vfd-bracket-w: 1px;
+    --vfd-weight: 500;
+    --vfd-track: 0.14em;
+    --vfd-scanline-alpha: 0.18;
+  }
+
+  /* Anvil: military pale green on olive glass, heavy frames. */
+  [data-skin='anvil'] {
+    --vfd-fg: #b8e07a;
+    --vfd-fg-rgb: 184 224 122;
+    --vfd-fg-hi: #f0ffd8;
+    --vfd-dim: #8a9f66;
+    --vfd-dimmer: #55633f;
+    --vfd-ink: #0d1404;
+    --vfd-warn: #ff8a3d;
+    --vfd-warn-rgb: 255 138 61;
+    --vfd-screen: #060803;
+    --vfd-screen-edge: #182010;
+    --vfd-bezel-top: #23261c;
+    --vfd-bezel-bottom: #15170f;
+    --vfd-key-bg: #13150d;
+    --vfd-key-edge: #3a3f2c;
+    --vfd-key-fg: #b4bd9c;
+    --vfd-border: 2px;
+    --vfd-bracket: 12px;
+    --vfd-bracket-w: 3px;
+    --vfd-weight: 700;
+    --vfd-scanline-alpha: 0.32;
+  }
+
+  /* Argo: utility yellow on black, hazard feel, chunky keys. */
+  [data-skin='argo'] {
+    --vfd-fg: #ffd23f;
+    --vfd-fg-rgb: 255 210 63;
+    --vfd-fg-hi: #fff4c4;
+    --vfd-dim: #b09a4a;
+    --vfd-dimmer: #6c5f2e;
+    --vfd-ink: #1a1400;
+    --vfd-warn: #ff5a4f;
+    --vfd-warn-rgb: 255 90 79;
+    --vfd-screen: #070604;
+    --vfd-screen-edge: #1f1a08;
+    --vfd-bezel-top: #24221a;
+    --vfd-bezel-bottom: #141310;
+    --vfd-key-edge: #4a4220;
+    --vfd-key-fg: #d8c98a;
+    --vfd-key-radius: 0px;
+    --vfd-border: 2px;
+    --vfd-bracket: 0px;
+    --vfd-weight: 700;
+    --vfd-scanline-alpha: 0.2;
+  }
+
+  /* Crusader: airline white and sky blue, soft corners, little glow. */
+  [data-skin='crusader'] {
+    --vfd-fg: #7cc4ff;
+    --vfd-fg-rgb: 124 196 255;
+    --vfd-fg-hi: #ffffff;
+    --vfd-dim: #8ea7bd;
+    --vfd-dimmer: #50657a;
+    --vfd-ink: #061524;
+    --vfd-screen: #050a10;
+    --vfd-screen-edge: #142233;
+    --vfd-bezel-top: #2a3038;
+    --vfd-bezel-bottom: #1a1e24;
+    --vfd-key-bg: #151a20;
+    --vfd-key-edge: #3a4655;
+    --vfd-key-fg: #c8d6e4;
+    --vfd-key-radius: 6px;
+    --vfd-radius: 6px;
+    --vfd-bracket: 0px;
+    --vfd-weight: 500;
+    --vfd-glow: 0 0 6px rgb(var(--vfd-fg-rgb) / 0.35);
+    --vfd-scanline-alpha: 0.08;
+  }
+
+  /* Drake: salvaged amber, rough and loud, red warnings. */
   [data-skin='drake'] {
     --vfd-fg: #ffb547;
     --vfd-fg-rgb: 255 181 71;
@@ -9,13 +109,83 @@
     --vfd-ink: #1b1003;
     --vfd-warn: #ff5a4f;
     --vfd-warn-rgb: 255 90 79;
+    --vfd-screen: #080502;
+    --vfd-screen-edge: #20160a;
+    --vfd-bezel-top: #26201a;
+    --vfd-bezel-bottom: #15110d;
+    --vfd-key-edge: #43362a;
+    --vfd-key-fg: #c9ab88;
+    --vfd-key-radius: 0px;
+    --vfd-bracket: 9px;
+    --vfd-bracket-w: 3px;
+    --vfd-weight: 700;
+    --vfd-scanline-alpha: 0.4;
   }
-  [data-skin='aegis'] {
-    --vfd-fg: #9cd4ff;
-    --vfd-fg-rgb: 156 212 255;
-    --vfd-fg-hi: #eef8ff;
-    --vfd-dim: #6f8fa8;
-    --vfd-dimmer: #3f566a;
-    --vfd-ink: #04101b;
+
+  /* MISC: industrial green-teal with a lime highlight. */
+  [data-skin='misc'] {
+    --vfd-fg: #7cf08a;
+    --vfd-fg-rgb: 124 240 138;
+    --vfd-fg-hi: #e2ffe6;
+    --vfd-dim: #6fa778;
+    --vfd-dimmer: #3f6a47;
+    --vfd-ink: #03140a;
+    --vfd-screen: #030805;
+    --vfd-screen-edge: #0f1d13;
+    --vfd-bezel-top: #1c2420;
+    --vfd-bezel-bottom: #111613;
+    --vfd-key-edge: #2c3a31;
+    --vfd-key-fg: #a6c2ad;
+    --vfd-radius: 3px;
+    --vfd-key-radius: 3px;
+    --vfd-bracket: 6px;
+    --vfd-scanline-alpha: 0.26;
+  }
+
+  /* Origin: luxury white and champagne gold, rounded, no scanlines. */
+  [data-skin='origin'] {
+    --vfd-fg: #e8d3a2;
+    --vfd-fg-rgb: 232 211 162;
+    --vfd-fg-hi: #ffffff;
+    --vfd-dim: #a8a092;
+    --vfd-dimmer: #6a655c;
+    --vfd-ink: #17130a;
+    --vfd-warn: #ff9e7a;
+    --vfd-warn-rgb: 255 158 122;
+    --vfd-screen: #08080a;
+    --vfd-screen-edge: #1e1d22;
+    --vfd-bezel-top: #2e2d31;
+    --vfd-bezel-bottom: #1c1b1f;
+    --vfd-key-bg: #18171b;
+    --vfd-key-edge: #403d45;
+    --vfd-key-fg: #d6d0c4;
+    --vfd-radius: 10px;
+    --vfd-key-radius: 14px;
+    --vfd-bracket: 0px;
+    --vfd-weight: 400;
+    --vfd-track: 0.18em;
+    --vfd-glow: 0 0 10px rgb(var(--vfd-fg-rgb) / 0.3);
+    --vfd-scanline-alpha: 0;
+  }
+
+  /* RSI: clean ice white with a cyan edge, the classic look. */
+  [data-skin='rsi'] {
+    --vfd-fg: #bfefff;
+    --vfd-fg-rgb: 191 239 255;
+    --vfd-fg-hi: #ffffff;
+    --vfd-dim: #7ea3b0;
+    --vfd-dimmer: #4a6570;
+    --vfd-ink: #031218;
+    --vfd-screen: #03070a;
+    --vfd-screen-edge: #0e1a20;
+    --vfd-bezel-top: #20262a;
+    --vfd-bezel-bottom: #13171a;
+    --vfd-key-edge: #31404a;
+    --vfd-key-fg: #b2c6cf;
+    --vfd-radius: 2px;
+    --vfd-bracket: 8px;
+    --vfd-weight: 500;
+    --vfd-track: 0.16em;
+    --vfd-scanline-alpha: 0.16;
   }
 }

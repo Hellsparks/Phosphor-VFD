@@ -104,7 +104,7 @@ async fn main() {
         server.access_key
     );
     println!("  Editor:     {}", server.editor_url());
-    println!("  Game link:  VFD_TELEMETRY=off|mock to change, see docs/v2.md");
+    println!("  Game link:  VFD_TELEMETRY=off|mock to change, see the wiki (Star-Citizen-Feedback)");
 
     let _ = tokio::signal::ctrl_c().await;
     println!("releasing outputs ...");

@@ -1,0 +1,22 @@
+name: wiki
+
+# Publishes docs/wiki/ to the GitHub wiki. The wiki needs one page made by
+# hand in the web UI first; that creates the wiki's git repository.
+on:
+  push:
+    branches: [main]
+    paths: ['docs/wiki/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Andrew-Chen-Wang/github-wiki-action@v5
+        with:
+          path: docs/wiki/
+          strategy: init

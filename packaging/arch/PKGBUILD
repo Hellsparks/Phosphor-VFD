@@ -1,7 +1,7 @@
-# Builds Phosphor VFD v2 from the v2-rust branch.
+# Builds Phosphor VFD from the main branch.
 #   cd packaging/arch; and makepkg -si
 pkgname=phosphor-vfd-git
-pkgver=0.2.0
+pkgver=2.0.0
 pkgrel=1
 pkgdesc='Touch panels for flight and space sims: phones and tablets drive a virtual joystick'
 arch=('x86_64')
@@ -12,13 +12,13 @@ makedepends=('cargo' 'nodejs' 'npm' 'git')
 optdepends=('tailscale: HTTPS for phones and tablets')
 provides=('phosphor-vfd')
 conflicts=('phosphor-vfd')
-source=("$pkgname::git+$url.git#branch=v2-rust")
+source=("$pkgname::git+$url.git#branch=main")
 sha256sums=('SKIP')
 options=('!lto')
 
 pkgver() {
   cd "$pkgname"
-  printf '0.2.0.r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+  printf '2.0.0.r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
 }
 
 prepare() {
