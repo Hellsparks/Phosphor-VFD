@@ -1,0 +1,188 @@
+import { controls, resetLabelCounter, type ControlView } from './controls'
+import { h } from './dom'
+import type { Link, LinkState } from './net'
+import type { Module, Page, Rect, ServerMsg, Value } from './types'
+
+const LOG_LINES = 6
+
+/** The MFD: bezel with soft keys, screen with header, scaled stage and log strip. */
+export class Panel {
+  readonly root: HTMLElement
+  private module?: Module
+  private state: Record<string, Value> = {}
+  private pageIndex = 0
+  private views = new Map<string, ControlView>()
+  private stage = h('div', { class: 'vfd-stage' })
+  private canvas = h('div', { class: 'vfd-canvas' })
+  private topKeys = h('nav', { class: 'vfd-keys', 'aria-label': 'Pages' })
+  private title = h('span', { class: 'vfd-title' })
+  private sub = h('span', { class: 'vfd-sub' })
+  private outName = h('span', { class: 'vfd-meta' })
+  private signal = h('span', { class: 'vfd-signal', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'))
+  private linkText = h('span', { class: 'vfd-link' })
+  private log = h('footer', { class: 'vfd-log' })
+  private overlay = h('div', { class: 'vfd-overlay', hidden: true })
+
+  constructor(private link: Link) {
+    const bottom = h(
+      'nav',
+      { class: 'vfd-keys', 'aria-label': 'Panel' },
+      this.key('◀ PAGE', () => this.go(-1)),
+      this.key('PAGE ▶', () => this.go(1)),
+      this.key('FULL', () => toggleFullscreen()),
+      this.key('LINK', () => this.toggleInfo()),
+    )
+    const header = h(
+      'header',
+      { class: 'vfd-head' },
+      this.title,
+      this.sub,
+      h('span', { class: 'vfd-spacer' }),
+      this.outName,
+      this.signal,
+      this.linkText,
+    )
+    this.stage.append(this.canvas)
+    const screen = h('div', { class: 'vfd-screen' }, header, this.stage, this.log, this.overlay)
+    this.root = h('div', { class: 'vfd-bezel' }, this.topKeys, screen, bottom)
+    new ResizeObserver(() => this.layout()).observe(this.stage)
+  }
+
+  private key(text: string, fn: () => void, active = false) {
+    const b = h('button', { class: 'vfd-key', type: 'button', 'data-active': active ? '1' : undefined }, text)
+    b.addEventListener('click', fn)
+    return b
+  }
+
+  onMessage(m: ServerMsg) {
+    switch (m.t) {
+      case 'welcome':
+        this.module = m.module
+        this.state = m.state
+        this.outName.textContent = m.output.toUpperCase()
+        if (m.module.skin) this.root.dataset.skin = m.module.skin
+        else delete this.root.dataset.skin
+        this.pageIndex = Math.min(this.pageIndex, m.module.pages.length - 1)
+        this.build()
+        break
+      case 'state':
+        this.state[m.id] = m.value
+        this.views.get(m.id)?.set?.(m.value)
+        break
+      case 'fired':
+        this.pushLog(m.label)
+        break
+      case 'error':
+        if (m.msg === 'reload') location.reload()
+        else this.pushLog(`ERR ${m.msg}`)
+        break
+    }
+  }
+
+  onLink(s: LinkState) {
+    this.root.dataset.link = s
+    const rtt = Math.round(this.link.rttMs)
+    const bars = s !== 'linked' ? 0 : rtt < 20 ? 4 : rtt < 50 ? 3 : rtt < 120 ? 2 : 1
+    this.signal.dataset.bars = String(bars)
+    this.linkText.textContent =
+      s === 'linked' ? `LINK ${String(rtt).padStart(2, '0')}MS` : s === 'denied' ? 'KEY REJECTED' : s === 'lost' ? 'NO LINK' : 'LINKING'
+  }
+
+  private go(delta: number) {
+    if (!this.module) return
+    const n = this.module.pages.length
+    this.pageIndex = (this.pageIndex + delta + n) % n
+    this.build()
+  }
+
+  private page(): Page | undefined {
+    return this.module?.pages[this.pageIndex]
+  }
+
+  /** Phone layout when the stage is narrow and the page has one. */
+  private layoutFor(p: Page): { canvas: { w: number; h: number }; rect: (id: string, r: Rect) => Rect | undefined } {
+    const narrow = this.stage.clientWidth < 640 && this.stage.clientHeight > this.stage.clientWidth
+    if (narrow && p.phone) {
+      const ph = p.phone
+      return { canvas: ph.canvas, rect: (id) => ph.rects[id] }
+    }
+    return { canvas: p.canvas, rect: (_, r) => r }
+  }
+
+  private mode = ''
+
+  private build() {
+    const m = this.module
+    const p = this.page()
+    if (!m || !p) return
+    this.title.textContent = m.name.toUpperCase()
+    this.sub.textContent = `// ${p.short} · ${p.name.toUpperCase()}`
+    this.topKeys.replaceChildren(
+      ...m.pages.map((pg, i) => this.key(pg.short, () => ((this.pageIndex = i), this.build()), i === this.pageIndex)),
+    )
+    const lay = this.layoutFor(p)
+    this.mode = lay.canvas === p.canvas ? 'wide' : 'phone'
+    this.canvas.style.width = `${lay.canvas.w}px`
+    this.canvas.style.height = `${lay.canvas.h}px`
+    this.canvas.replaceChildren()
+    this.views.clear()
+    resetLabelCounter()
+    const ctx = { send: this.link.send.bind(this.link), haptic }
+    for (const c of p.controls) {
+      const r = lay.rect(c.id, c.rect)
+      if (!r) continue
+      const view = controls[c.kind](c, ctx)
+      Object.assign(view.el.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` })
+      const v = this.state[c.id]
+      if (v !== undefined) view.set?.(v)
+      this.views.set(c.id, view)
+      this.canvas.append(view.el)
+    }
+    this.layout()
+  }
+
+  /** Scale the fixed-size canvas to fit the stage, centred. */
+  private layout() {
+    const p = this.page()
+    if (!p) return
+    const lay = this.layoutFor(p)
+    const wantMode = lay.canvas === p.canvas ? 'wide' : 'phone'
+    if (wantMode !== this.mode) return this.build()
+    const sw = this.stage.clientWidth
+    const sh = this.stage.clientHeight
+    const s = Math.min(sw / lay.canvas.w, sh / lay.canvas.h)
+    const x = (sw - lay.canvas.w * s) / 2
+    const y = (sh - lay.canvas.h * s) / 2
+    this.canvas.style.transform = `translate(${x}px, ${y}px) scale(${s})`
+  }
+
+  private pushLog(text: string) {
+    this.log.prepend(h('span', {}, '> ', text))
+    while (this.log.childElementCount > LOG_LINES) this.log.lastElementChild?.remove()
+  }
+
+  private toggleInfo() {
+    if (!this.overlay.hidden) {
+      this.overlay.hidden = true
+      return
+    }
+    this.overlay.replaceChildren(
+      h('div', { class: 'vfd-hd' }, 'LINK STATUS', h('b', {}, '00')),
+      h('p', {}, `HOST     ${location.host}`),
+      h('p', {}, `STATE    ${this.link.state.toUpperCase()}`),
+      h('p', {}, `LATENCY  ${Math.round(this.link.rttMs)} MS`),
+      h('p', {}, `SECURE   ${window.isSecureContext ? 'YES (HTTPS)' : 'NO (HTTP: no install, no wake lock)'}`),
+      h('p', {}, `OUTPUT   ${this.outName.textContent}`),
+    )
+    this.overlay.hidden = false
+  }
+}
+
+function haptic() {
+  navigator.vibrate?.(8)
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen()
+  else void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {})
+}

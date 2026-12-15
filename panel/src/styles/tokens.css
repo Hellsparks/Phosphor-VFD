@@ -1,0 +1,42 @@
+@layer tokens {
+  :root {
+    /* phosphor */
+    --vfd-fg: #4fe3c1;
+    --vfd-fg-rgb: 79 227 193;
+    --vfd-fg-hi: #d9fff4;
+    --vfd-dim: #6fa597;
+    --vfd-dimmer: #3f7366;
+    --vfd-ink: #03110d;
+    --vfd-warn: #ffb547;
+    --vfd-warn-rgb: 255 181 71;
+    --vfd-warn-ink: #1b1003;
+    --vfd-danger: #ff5a4f;
+
+    /* glass and bezel */
+    --vfd-screen: #040706;
+    --vfd-bezel-top: #1b2122;
+    --vfd-bezel-bottom: #101415;
+    --vfd-key-bg: #0d1112;
+    --vfd-key-edge: #2a3335;
+    --vfd-key-fg: #9fb5af;
+
+    /* derived */
+    --vfd-line: rgb(var(--vfd-fg-rgb) / 0.28);
+    --vfd-line-soft: rgb(var(--vfd-fg-rgb) / 0.16);
+    --vfd-fill: rgb(var(--vfd-fg-rgb) / 0.035);
+    --vfd-fill-on: rgb(var(--vfd-fg-rgb) / 0.14);
+    --vfd-seg-off: rgb(var(--vfd-fg-rgb) / 0.09);
+    --vfd-glow: 0 0 8px rgb(var(--vfd-fg-rgb) / 0.6);
+
+    /* type */
+    --vfd-font: 'Saira Condensed', 'Arial Narrow', sans-serif;
+    --vfd-mono: 'Share Tech Mono', ui-monospace, monospace;
+    --vfd-track: 0.1em;
+    --vfd-track-wide: 0.22em;
+
+    /* geometry */
+    --vfd-bracket: 7px;
+    --vfd-gap: 8px;
+    --vfd-scanline-alpha: 0.28;
+  }
+}

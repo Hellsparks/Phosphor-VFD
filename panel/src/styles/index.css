@@ -1,0 +1,21 @@
+/*
+ * Phosphor VFD CSS framework.
+ *
+ * Layer order is fixed here and nowhere else. Later layers win regardless of
+ * selector specificity, so a module theme can restyle its controls but a
+ * control can never break the shell.
+ *
+ *   reset    – browser normalisation, touch behaviour
+ *   tokens   – custom properties; skins override these, nothing else should
+ *   base     – bezel, soft keys, screen, header, log, overlays
+ *   controls – one file per control kind, keyed on [data-kind] / [data-state]
+ *   skin     – manufacturer looks (token swaps + small shape changes)
+ *   module   – a module's own theme.css, wrapped in @scope at import time
+ */
+@layer reset, tokens, base, controls, skin, module;
+
+@import './reset.css';
+@import './tokens.css';
+@import './base.css';
+@import '../controls/controls.css';
+@import './skins.css';

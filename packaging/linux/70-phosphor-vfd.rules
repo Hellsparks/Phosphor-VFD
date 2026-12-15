@@ -1,0 +1,4 @@
+# Phosphor VFD: let the logged-in user create the virtual joystick and keyboard.
+# Install: sudo cp 70-phosphor-vfd.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+# (the .deb installs it automatically). Then log out and back in.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
