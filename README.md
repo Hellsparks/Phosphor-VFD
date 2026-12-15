@@ -7,6 +7,8 @@ Citizen's telemetry on, switches, lamps and gauges show what the ship is really 
 
 ![Panel](docs/images/panel-ship-status.png)
 
+**[Try the live demo](https://hellsparks.github.io/Phosphor-VFD/)** in your browser: the panel, the editor and every skin, with fake ship data.
+
 - **Linux and Windows.** uinput on Linux (works with Wine/Proton), vJoy on Windows.
 - **Pair by QR code**, approve new devices in the host window, optional HTTPS through Tailscale.
 - **Layout editor** in the host and in any browser: drag, resize, bind, test with a countdown.

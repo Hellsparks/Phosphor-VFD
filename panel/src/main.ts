@@ -85,8 +85,32 @@ async function keepAwake() {
   }
 }
 
+async function bootDemo(app: HTMLElement) {
+  const { demoBar, demoLink } = await import('./demo')
+  const q = new URL(location.href).searchParams
+  const view = q.get('view') ?? 'panel'
+  const skin = q.get('skin') ?? undefined
+  document.body.classList.add('demo')
+  const host = h('div', { class: 'demo-app' })
+  app.replaceChildren(demoBar(view), host)
+  if (view === 'styleguide') return styleguide(host)
+  if (view === 'editor') {
+    let ed: Editor | undefined = undefined
+    const link = demoLink((m) => ed?.onMessage(m), (s) => ed?.onLink(s))
+    ed = new Editor(link)
+    host.replaceChildren(ed.root)
+    return link.connect()
+  }
+  let panel: Panel | undefined = undefined
+  const link = demoLink((m) => panel?.onMessage(m), (s) => panel?.onLink(s), skin)
+  panel = new Panel(link)
+  host.replaceChildren(panel.root)
+  link.connect()
+}
+
 function boot() {
   const app = document.getElementById('app')!
+  if (import.meta.env.VITE_DEMO) return void bootDemo(app)
   const route = location.pathname.replace(/\/$/, '')
   if (route === '/styleguide') return styleguide(app)
   const token = deviceToken()

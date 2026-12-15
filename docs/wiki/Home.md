@@ -8,6 +8,8 @@ really doing.
 
 ![Panel with ship status](https://raw.githubusercontent.com/Hellsparks/Phosphor-VFD/main/docs/images/panel-ship-status.png)
 
+**[Live demo](https://hellsparks.github.io/Phosphor-VFD/)**: try the panel, the editor and all skins in your browser with fake ship data. Nothing is installed or sent anywhere.
+
 ## Start here
 
 1. Install the host: [[Install on Linux|Install-Linux]] or [[Install on Windows|Install-Windows]]
