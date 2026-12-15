@@ -1,12 +1,12 @@
 import { controls } from './controls'
 import { h } from './dom'
+import { SKINS } from './skins'
 import type { Control, ControlKind, Output, Signal, Value } from './types'
 
 /**
  * Living style page at /styleguide. Renders every control kind in each state
  * and every skin, offline. Use it to check CSS changes before shipping.
  */
-const SKINS = ['', 'drake', 'aegis']
 const rect = { x: 0, y: 0, w: 1, h: 1 }
 const joy = (button: number): Output => ({ out: 'joy_button', device: 1, button })
 

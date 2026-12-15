@@ -3,13 +3,13 @@ import { h } from '../dom'
 import type { Link, LinkState } from '../net'
 import type { Control, ControlKind, Feedback, HatDir, Module, ModuleInfo, Output, Page, ServerMsg, Signal } from '../types'
 import { outputLabel } from '../types'
+import { SKIN_NAMES, SKINS } from '../skins'
 import {
   AXES, BUILTIN_ID, DIRS, GRID, KINDS, KNOWN_SIGNALS, clampRect, clone, defaultFeedback, defaultOutput, isAxisKind,
   isGameOnly, newControl, nextFreeButton, parseKeys, problems, snap, takesFeedback, uniqueId, usesDirs,
 } from './model'
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-const SKINS = ['', 'drake', 'aegis']
 const UNDO_MAX = 80
 
 /**
@@ -451,7 +451,7 @@ export class Editor {
         this.field('ID', this.text(m.id), (v) => (m.id = v.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-'))),
         this.field('VERSION', this.text(m.version), (v) => (m.version = v)),
         this.field('AUTHOR', this.text(m.author), (v) => (m.author = v)),
-        this.field('SKIN', this.choice(m.skin ?? '', SKINS, { '': 'DEFAULT' }), (v) => (m.skin = v || undefined))),
+        this.field('SKIN', this.choice(m.skin ?? '', SKINS, SKIN_NAMES), (v) => (m.skin = v || undefined))),
       h('div', { class: 'vfd-hd' }, 'PAGE', h('b', {}, '03')),
       h('div', { class: 'ed-grid' },
         this.field('NAME', this.text(p.name), (v) => (p.name = v), true),

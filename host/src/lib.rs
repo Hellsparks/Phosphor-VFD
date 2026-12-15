@@ -249,6 +249,74 @@ fn open_url(app: AppHandle, url: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// What the host window needs to offer an update.
+#[derive(serde::Serialize)]
+struct UpdateInfo {
+    version: String,
+    current: String,
+    notes: Option<String>,
+    /// False for pacman/.deb installs: those update through the package manager.
+    can_install: bool,
+    page: String,
+}
+
+const RELEASES_URL: &str = "https://github.com/Hellsparks/Phosphor-VFD/releases/latest";
+
+/// The updater can replace Windows installs and AppImages, not package-manager installs.
+fn self_updatable() -> bool {
+    cfg!(windows) || std::env::var_os("APPIMAGE").is_some()
+}
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let update = app
+        .updater()
+        .map_err(|e| e.to_string())?
+        .check()
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(update.map(|u| UpdateInfo {
+        version: u.version.clone(),
+        current: u.current_version.clone(),
+        notes: u.body.clone(),
+        can_install: self_updatable(),
+        page: RELEASES_URL.into(),
+    }))
+}
+
+/// Download, verify the signature, install and restart.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    if !self_updatable() {
+        return Err("installed by a package manager: update it there".into());
+    }
+    let Some(update) = app
+        .updater()
+        .map_err(|e| e.to_string())?
+        .check()
+        .await
+        .map_err(|e| e.to_string())?
+    else {
+        return Err("no update available".into());
+    };
+    tracing::info!("installing update {}", update.version);
+    if let Some(host) = app.try_state::<Host>() {
+        host.server.shutdown().await;
+    }
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|e| e.to_string())?;
+    app.restart();
+}
+
+#[tauri::command]
+fn show_window(app: AppHandle) {
+    show_main(&app)
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
@@ -269,6 +337,7 @@ pub fn run() {
             show_main(app)
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             status,
             telemetry,
@@ -290,7 +359,10 @@ pub fn run() {
             decide_device,
             forget_device,
             set_require_approval,
-            editor_url
+            editor_url,
+            check_update,
+            install_update,
+            show_window
         ])
         .setup(|app| {
             let dir = config_dir(app.handle())?;

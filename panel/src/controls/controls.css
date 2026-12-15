@@ -6,11 +6,11 @@
     justify-content: center;
     gap: 6px;
     padding: 8px;
-    border: 1px solid var(--vfd-line);
-    border-radius: 0;
+    border: var(--vfd-border) solid var(--vfd-line);
+    border-radius: var(--vfd-radius);
     background: var(--vfd-fill);
     color: var(--vfd-fg);
-    font: 600 15px/1.1 var(--vfd-font);
+    font: var(--vfd-weight) 15px/1.1 var(--vfd-font);
     letter-spacing: var(--vfd-track);
     text-transform: uppercase;
     text-align: center;
@@ -25,8 +25,8 @@
     height: var(--vfd-bracket);
     border: 0 solid var(--vfd-fg);
   }
-  .vfd-ctl:not([data-kind='slider'], [data-kind='dpad'], [data-kind='knob'], [data-kind='stepper'])::before { top: -1px; left: -1px; border-top-width: 2px; border-left-width: 2px; }
-  .vfd-ctl:not([data-kind='slider'], [data-kind='dpad'], [data-kind='knob'], [data-kind='stepper'])::after { bottom: -1px; right: -1px; border-bottom-width: 2px; border-right-width: 2px; }
+  .vfd-ctl:not([data-kind='slider'], [data-kind='dpad'], [data-kind='knob'], [data-kind='stepper'])::before { top: -1px; left: -1px; border-top-width: var(--vfd-bracket-w); border-left-width: var(--vfd-bracket-w); }
+  .vfd-ctl:not([data-kind='slider'], [data-kind='dpad'], [data-kind='knob'], [data-kind='stepper'])::after { bottom: -1px; right: -1px; border-bottom-width: var(--vfd-bracket-w); border-right-width: var(--vfd-bracket-w); }
 
   .vfd-lbl { pointer-events: none; }
   .vfd-out {
@@ -60,7 +60,7 @@
   /* rocker */
   .vfd-ctl[data-kind='rocker'] { flex-direction: row; justify-content: space-between; padding: 0 14px; }
   .vfd-rocker { display: flex; gap: 2px; font: 400 11px var(--vfd-mono); }
-  .vfd-rocker span { padding: 3px 7px; border: 1px solid var(--vfd-line); }
+  .vfd-rocker span { padding: 3px 7px; border: 1px solid var(--vfd-line); border-radius: var(--vfd-radius); }
   .vfd-ctl[data-kind='rocker']:not([data-state='on']) [data-pos='off'],
   .vfd-ctl[data-kind='rocker'][data-state='on'] [data-pos='on'] { background: var(--vfd-fg); color: var(--vfd-ink); border-color: var(--vfd-fg); }
 
@@ -86,7 +86,8 @@
   }
   .vfd-pad {
     position: relative;
-    border: 1px solid var(--vfd-line);
+    border: var(--vfd-border) solid var(--vfd-line);
+    border-radius: var(--vfd-radius);
     background: var(--vfd-fill);
     color: var(--vfd-fg);
     font: 600 13px var(--vfd-font);
