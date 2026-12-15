@@ -1,0 +1,57 @@
+# Builds Phosphor VFD v2 from the v2-rust branch.
+#   cd packaging/arch; and makepkg -si
+pkgname=phosphor-vfd-git
+pkgver=0.2.0
+pkgrel=1
+pkgdesc='Touch panels for flight and space sims: phones and tablets drive a virtual joystick'
+arch=('x86_64')
+url='https://github.com/Hellsparks/Phosphor-VFD'
+license=('GPL-3.0-or-later')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'systemd-libs')
+makedepends=('cargo' 'nodejs' 'npm' 'git')
+optdepends=('tailscale: HTTPS for phones and tablets')
+provides=('phosphor-vfd')
+conflicts=('phosphor-vfd')
+source=("$pkgname::git+$url.git#branch=v2-rust")
+sha256sums=('SKIP')
+options=('!lto')
+
+pkgver() {
+  cd "$pkgname"
+  printf '0.2.0.r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+prepare() {
+  cd "$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+  cd panel
+  npm ci
+}
+
+build() {
+  cd "$pkgname"
+  (cd panel && npm run build)
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release -p phosphor-vfd --features custom-protocol
+  cargo build --frozen --release -p vfd-server --bin vfd-headless
+}
+
+check() {
+  cd "$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo test --frozen --release --workspace --exclude phosphor-vfd
+}
+
+package() {
+  cd "$pkgname"
+  install -Dm755 target/release/phosphor-vfd "$pkgdir/usr/bin/phosphor-vfd"
+  install -Dm755 target/release/vfd-headless "$pkgdir/usr/bin/vfd-headless"
+  install -Dm644 packaging/linux/phosphor-vfd.desktop "$pkgdir/usr/share/applications/phosphor-vfd.desktop"
+  install -Dm644 host/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/phosphor-vfd.png"
+  install -Dm644 host/icons/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/phosphor-vfd.png"
+  install -Dm644 packaging/linux/70-phosphor-vfd.rules "$pkgdir/usr/lib/udev/rules.d/70-phosphor-vfd.rules"
+  install -Dm644 packaging/linux/phosphor-vfd-uinput.conf "$pkgdir/usr/lib/modules-load.d/phosphor-vfd-uinput.conf"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

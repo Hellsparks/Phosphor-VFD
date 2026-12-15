@@ -22,3 +22,8 @@ tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+
+[features]
+# Embeds the host UI instead of using a dev server. `cargo tauri build` turns
+# this on by itself; plain `cargo build --release --features custom-protocol` works too.
+custom-protocol = ["tauri/custom-protocol"]
