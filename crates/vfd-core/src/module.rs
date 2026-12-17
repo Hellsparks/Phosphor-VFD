@@ -45,6 +45,11 @@ pub enum ControlKind {
     Knob,
     /// Minus/plus pair; `dirs.down` is minus, `dirs.up` is plus.
     Stepper,
+    /// Three-way split (e.g. the power triangle). Drag a point inside a
+    /// triangle; on release the panel taps `dirs.up` (reset) once, then
+    /// `dirs.left`, `dirs.right` and `dirs.down` (the corners) to move the
+    /// split there. `steps` is how many taps reach a corner from the centre.
+    Triangle,
     /// Status lamp driven by a game signal (`feedback`). Not pressable.
     Lamp,
     /// Bar and readout driven by a numeric game signal (`feedback`).
@@ -134,6 +139,9 @@ pub struct Control {
     /// game control profile; the host itself never reads it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sc: Vec<ScBind>,
+    /// Triangle only: taps from the centre to a corner (default 4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<u8>,
 }
 
 /// One Star Citizen action bound to a control's output (or one of its `dirs`).
@@ -414,12 +422,22 @@ fn check_control(c: &Control) -> Result<(), ModuleError> {
                 return bad("initial must be 0.0-1.0");
             }
         }
-        ControlKind::Dpad | ControlKind::Stepper => {
+        ControlKind::Dpad | ControlKind::Stepper | ControlKind::Triangle => {
             let Some(dirs) = &c.dirs else {
-                return bad("dpad and stepper need dirs");
+                return bad("dpad, stepper and triangle need dirs");
             };
             if c.kind == ControlKind::Stepper && (dirs.up.is_none() || dirs.down.is_none()) {
                 return bad("stepper needs dirs.up (plus) and dirs.down (minus)");
+            }
+            if c.kind == ControlKind::Triangle
+                && (dirs.left.is_none() || dirs.right.is_none() || dirs.down.is_none())
+            {
+                return bad(
+                    "triangle needs dirs.left, dirs.right and dirs.down (the corners); dirs.up is reset",
+                );
+            }
+            if c.steps.is_some_and(|n| !(1..=20).contains(&n)) {
+                return bad("steps must be 1-20");
             }
             for o in dirs.iter() {
                 check_output(o, &c.id)?;
@@ -557,6 +575,7 @@ pub mod migrate {
                 _ => continue, // images and unknown types are dropped
             };
             controls.push(Control {
+                steps: None,
                 id,
                 kind,
                 label,
@@ -620,6 +639,24 @@ mod tests {
             invert: false,
         };
         assert!(matches!(m.validate(), Err(ModuleError::Invalid(_))));
+    }
+
+    #[test]
+    fn triangle_needs_three_corners() {
+        let json = |dirs: &str, steps: &str| {
+            format!(
+                r#"{{"format":2,"id":"t","name":"T","author":"a","version":"1","pages":[{{"id":"p","name":"P","short":"P",
+                "canvas":{{"w":400,"h":400}},"controls":[{{"id":"pwr","kind":"triangle","label":"Power",
+                "rect":{{"x":0,"y":0,"w":300,"h":280}},{steps}"dirs":{dirs}}}]}}]}}"#
+            )
+        };
+        let full = r#"{"left":{"out":"joy_button","button":1},"right":{"out":"joy_button","button":2},
+            "down":{"out":"joy_button","button":3},"up":{"out":"joy_button","button":4}}"#;
+        let m = Module::from_json(&json(full, r#""steps":6,"#)).unwrap();
+        assert_eq!(m.control("pwr").unwrap().steps, Some(6));
+        let no_down = r#"{"left":{"out":"joy_button","button":1},"right":{"out":"joy_button","button":2}}"#;
+        assert!(Module::from_json(&json(no_down, "")).is_err());
+        assert!(Module::from_json(&json(full, r#""steps":0,"#)).is_err());
     }
 
     #[test]

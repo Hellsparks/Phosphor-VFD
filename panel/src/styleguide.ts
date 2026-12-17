@@ -28,6 +28,15 @@ const SAMPLES: Sample[] = [
   sample('dpad', 'SHIELDS', { out: 'none' }, 200, 200, {
     dirs: { up: { out: 'hat', dir: 'up' }, down: { out: 'hat', dir: 'down' }, left: { out: 'hat', dir: 'left' }, right: { out: 'hat', dir: 'right' } },
   }),
+  sample('triangle', 'POWER', { out: 'none' }, 300, 280, {
+    dirs: { left: joy(30), right: joy(31), down: joy(32), up: joy(33) },
+    sc: [
+      { map: 'spaceship_power', action: 'v_engineering_assignment_weapons_increase', dir: 'left' },
+      { map: 'spaceship_power', action: 'v_engineering_assignment_shields_increase', dir: 'right' },
+      { map: 'spaceship_power', action: 'v_engineering_assignment_engine_increase', dir: 'down' },
+      { map: 'spaceship_power', action: 'v_engineering_assignment_reset', dir: 'up' },
+    ],
+  }),
   sample('toggle', 'GEAR', joy(4), 150, 74, { feedback: { signal: 'gear', on: ['deployed'], busy: ['deploying', 'retracting'] } }, [
     { name: 'game deployed', signal: 'deployed' },
     { name: 'game moving', signal: 'deploying' },

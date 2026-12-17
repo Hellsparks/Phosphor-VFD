@@ -16,13 +16,19 @@ landscape size) and each control a pixel `rect` {x,y,w,h} inside it.
 | `knob` | rotary dial | `axis` |
 | `dpad` | 4 directions | `dirs` {up,down,left,right} |
 | `stepper` | minus/plus pair | `dirs.down` (minus) and `dirs.up` (plus) |
+| `triangle` | three-way split (power triangle): drag a point, release to apply | `dirs.left`, `dirs.right`, `dirs.down` (corners) and `dirs.up` (reset); `steps` taps per corner (default 4) |
 | `lamp` | indicator driven by a game signal | `{"out":"none"}` + `feedback` |
 | `gauge` | bar + readout of a numeric signal | `{"out":"none"}` + `feedback` {signal,max,unit} |
 | `label` | section header, 20 px tall | none |
 
 Outputs: `{"out":"joy_button","button":4}`, `{"out":"axis","axis":"z"}` (x y z rx ry rz slider dial),
 `{"out":"hat","dir":"up"}`, `{"out":"keys","keys":["lalt","d"]}`, `{"out":"macro","steps":[{"keys":["f1"],"hold_ms":40,"delay_ms":100}]}`, `{"out":"none"}`.
-Optional per control: `accent: "warn"` (amber), `initial`, `feedback`, `sc`.
+Optional per control: `accent: "warn"` (amber), `initial`, `feedback`, `sc`, `steps` (triangle).
+
+A `triangle` names its corners WPN/SHD/ENG (from the corner's `sc` action when it mentions
+weapons, shields or engine). For the Star Citizen power triangle (map `spaceship_power`) bind
+left/right/down to `v_engineering_assignment_weapons_increase`, `…_shields_increase` and
+`…_engine_increase`, and up to `v_engineering_assignment_reset`.
 
 ## Layout rules
 

@@ -428,7 +428,7 @@ impl Engine {
                     value: Value::Level(v),
                 }));
             }
-            (ControlKind::Dpad | ControlKind::Stepper, ClientMsg::Dir { dir, down, .. }) => {
+            (ControlKind::Dpad | ControlKind::Stepper | ControlKind::Triangle, ClientMsg::Dir { dir, down, .. }) => {
                 if let Some(o) = c.dirs.as_ref().and_then(|d| d.get(dir)) {
                     let o = o.clone();
                     self.hold(Owner::Conn(conn), &lines_of(&o), down);

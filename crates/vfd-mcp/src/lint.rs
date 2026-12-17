@@ -91,6 +91,7 @@ pub fn lint(m: &Module) -> Vec<String> {
             if a.kind.is_interactive()
                 && a.kind != ControlKind::Dpad
                 && a.kind != ControlKind::Stepper
+                && a.kind != ControlKind::Triangle
                 && matches!(a.output, Output::None)
             {
                 w.push(format!(

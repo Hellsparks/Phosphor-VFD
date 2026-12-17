@@ -160,6 +160,16 @@ pub fn svg(page: &Page, skin: &str, show_bindings: bool) -> String {
                     );
                 }
             }
+            ControlKind::Triangle => {
+                let cy = y + ch / 2.0 + 8.0;
+                let a = (cw.min(ch - 30.0) * 0.42).max(10.0);
+                let (lx, rx, ty, by) = (cx - a, cx + a, cy - a * 0.6, cy + a * 0.8);
+                let _ = write!(
+                    s,
+                    r#"<polygon points="{lx},{ty} {rx},{ty} {cx},{by}" fill="{col}" fill-opacity="0.08" stroke="{col}" stroke-opacity="0.7" stroke-width="2"/><circle cx="{cx}" cy="{}" r="5" fill="{col}"/>"#,
+                    (ty + ty + by) / 3.0
+                );
+            }
             ControlKind::Stepper => {
                 let _ = write!(
                     s,
@@ -196,7 +206,7 @@ pub fn svg(page: &Page, skin: &str, show_bindings: bool) -> String {
             ControlKind::Slider => y + 18.0,
             ControlKind::Lamp => y + ch / 2.0 + 5.0,
             ControlKind::Gauge => y + 22.0,
-            ControlKind::Dpad => y + 18.0,
+            ControlKind::Dpad | ControlKind::Triangle => y + 18.0,
             _ => y + ch / 2.0 + 5.0,
         };
         let (tx, anchor) = if c.kind == ControlKind::Lamp {

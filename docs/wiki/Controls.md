@@ -12,6 +12,7 @@
 | `knob` | Rotary axis, drag up/down | axis |
 | `dpad` | Four directions, uses `dirs` | per direction |
 | `stepper` | Minus/plus pair, `dirs.down` / `dirs.up` | per direction |
+| `triangle` | Three-way split such as the power triangle. Drag the point; on release it taps `dirs.up` (reset) once, then each corner (`dirs.left`, `dirs.right`, `dirs.down`) as many times as it takes, up to `steps` (default 4) | per direction |
 | `lamp` | Shows a game signal, not pressable | none |
 | `gauge` | Bar and readout for a numeric game signal | none |
 | `label` | Section header | none |

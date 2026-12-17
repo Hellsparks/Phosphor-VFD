@@ -8,6 +8,7 @@ import { lamp } from './lamp'
 import { slider } from './slider'
 import { stepper } from './stepper'
 import { toggle } from './toggle'
+import { triangle } from './triangle'
 import type { ControlFactory } from './types'
 
 /** Registry. A new control type is one factory + one CSS file + one line here. */
@@ -20,6 +21,7 @@ export const controls: Record<ControlKind, ControlFactory> = {
   dpad,
   knob,
   stepper,
+  triangle,
   lamp,
   gauge,
   label,

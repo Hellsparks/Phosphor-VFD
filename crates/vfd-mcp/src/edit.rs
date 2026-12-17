@@ -394,9 +394,11 @@ pub fn auto_assign(m: &mut Value, first: u8) -> Result<String, String> {
                         changed.push(format!("{id}=axis {axis}"));
                     }
                 }
-                ControlKind::Dpad | ControlKind::Stepper => {
+                ControlKind::Dpad | ControlKind::Stepper | ControlKind::Triangle => {
                     let dirs: &[&str] = if kind == ControlKind::Stepper {
                         &["down", "up"]
+                    } else if kind == ControlKind::Triangle {
+                        &["left", "right", "down", "up"]
                     } else {
                         &["up", "down", "left", "right"]
                     };

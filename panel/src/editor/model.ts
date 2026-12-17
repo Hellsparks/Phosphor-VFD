@@ -3,14 +3,14 @@ import type { Axis, Control, ControlKind, HatDir, Module, Output, Page, Rect } f
 export const GRID = 10
 export const AXES: Axis[] = ['x', 'y', 'z', 'rx', 'ry', 'rz', 'slider', 'dial']
 export const DIRS: HatDir[] = ['up', 'right', 'down', 'left']
-export const KINDS: ControlKind[] = ['button', 'hold', 'toggle', 'rocker', 'slider', 'knob', 'stepper', 'dpad', 'lamp', 'gauge', 'label']
+export const KINDS: ControlKind[] = ['button', 'hold', 'toggle', 'rocker', 'slider', 'knob', 'stepper', 'dpad', 'triangle', 'lamp', 'gauge', 'label']
 export const BUILTIN_ID = 'phosphor.flight-deck'
 
 export const snap = (v: number) => Math.round(v / GRID) * GRID
 export const clone = <T>(v: T): T => structuredClone(v)
 
 export const isAxisKind = (k: ControlKind) => k === 'slider' || k === 'knob'
-export const usesDirs = (k: ControlKind) => k === 'dpad' || k === 'stepper'
+export const usesDirs = (k: ControlKind) => k === 'dpad' || k === 'stepper' || k === 'triangle'
 /** Kinds that only show game state and fire nothing. */
 export const isGameOnly = (k: ControlKind) => k === 'lamp' || k === 'gauge'
 /** Kinds that can show a game signal. */
@@ -67,7 +67,7 @@ export function uniqueId(m: Module, base: string): string {
 
 const SIZES: Record<ControlKind, [number, number]> = {
   button: [150, 70], hold: [150, 70], toggle: [150, 70], rocker: [220, 56],
-  slider: [80, 280], knob: [130, 160], stepper: [220, 64], dpad: [200, 200], lamp: [150, 50], gauge: [240, 70], label: [300, 30],
+  slider: [80, 280], knob: [130, 160], stepper: [220, 64], dpad: [200, 200], triangle: [300, 280], lamp: [150, 50], gauge: [240, 70], label: [300, 30],
 }
 
 /** Default output for a kind, picking free buttons and axes. */
@@ -81,6 +81,15 @@ export function defaultOutput(m: Module, kind: ControlKind): Pick<Control, 'outp
     const a = nextFreeButton(m)
     const b = nextFreeButton(m, [a])
     return { output: { out: 'none' }, dirs: { down: { out: 'joy_button', device: 1, button: a }, up: { out: 'joy_button', device: 1, button: b } } }
+  }
+  if (kind === 'triangle') {
+    const taken: number[] = []
+    const joy = (): Output => {
+      const button = nextFreeButton(m, taken)
+      taken.push(button)
+      return { out: 'joy_button', device: 1, button }
+    }
+    return { output: { out: 'none' }, dirs: { left: joy(), right: joy(), down: joy(), up: joy() } }
   }
   if (kind === 'dpad') {
     return { output: { out: 'none' }, dirs: Object.fromEntries(DIRS.map((dir) => [dir, { out: 'hat', device: 1, hat: 1, dir }])) }
