@@ -130,6 +130,30 @@ pub struct Control {
     /// Game state this control shows, e.g. the landing gear for a GEAR toggle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub feedback: Option<Feedback>,
+    /// Star Citizen actions this control is meant for. Only used to write a
+    /// game control profile; the host itself never reads it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sc: Vec<ScBind>,
+}
+
+/// One Star Citizen action bound to a control's output (or one of its `dirs`).
+///
+/// ```json
+/// {"map":"spaceship_movement","action":"v_toggle_landing_system"}
+/// {"map":"spaceship_defensive","action":"v_shield_raise_level_forward","dir":"up"}
+/// ```
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScBind {
+    /// Action map, e.g. `spaceship_movement`.
+    pub map: String,
+    /// Action name, e.g. `v_toggle_landing_system`.
+    pub action: String,
+    /// For dpads and steppers: which direction's output fires the action.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dir: Option<HatDir>,
+    /// Optional SC activation mode, e.g. `press`, `hold`, `double_tap`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
 }
 
 /// Binds a control to a game signal (see `vfd-telemetry` for the names).
@@ -357,6 +381,22 @@ fn check_output(o: &Output, id: &str) -> Result<(), ModuleError> {
 fn check_control(c: &Control) -> Result<(), ModuleError> {
     let bad = |m: &str| Err(ModuleError::Invalid(format!("control {:?}: {m}", c.id)));
     check_output(&c.output, &c.id)?;
+    for b in &c.sc {
+        let ok = |t: &str| {
+            !t.is_empty()
+                && t.len() <= 96
+                && t.chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '.')
+        };
+        if !ok(&b.map) || !ok(&b.action) {
+            return bad("sc map and action must be 1-96 characters of a-z, 0-9, _ and .");
+        }
+        if let Some(m) = &b.mode {
+            if !ok(m) {
+                return bad("sc mode must be a plain word such as press or hold");
+            }
+        }
+    }
     if let Some(f) = &c.feedback {
         if f.signal.trim().is_empty() || f.signal.len() > 128 {
             return bad("feedback signal name must be 1-128 characters");
@@ -531,6 +571,7 @@ pub mod migrate {
                 initial: 0.0,
                 accent: None,
                 feedback: None,
+                sc: Vec::new(),
             });
         }
         Ok(Module {

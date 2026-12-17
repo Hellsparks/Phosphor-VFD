@@ -36,6 +36,7 @@ build() {
   export CARGO_TARGET_DIR=target
   cargo build --frozen --release -p phosphor-vfd --features custom-protocol
   cargo build --frozen --release -p vfd-server --bin vfd-headless
+  cargo build --frozen --release -p vfd-mcp --bin phosphor-vfd-mcp
 }
 
 check() {
@@ -48,6 +49,7 @@ package() {
   cd "$pkgname"
   install -Dm755 target/release/phosphor-vfd "$pkgdir/usr/bin/phosphor-vfd"
   install -Dm755 target/release/vfd-headless "$pkgdir/usr/bin/vfd-headless"
+  install -Dm755 target/release/phosphor-vfd-mcp "$pkgdir/usr/bin/phosphor-vfd-mcp"
   install -Dm644 packaging/linux/phosphor-vfd.desktop "$pkgdir/usr/share/applications/phosphor-vfd.desktop"
   install -Dm644 host/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/phosphor-vfd.png"
   install -Dm644 host/icons/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/phosphor-vfd.png"

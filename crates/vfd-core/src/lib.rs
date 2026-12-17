@@ -10,5 +10,7 @@ pub mod output;
 pub mod protocol;
 
 pub use keys::Key;
-pub use module::{Control, ControlKind, Feedback, Module, ModuleError, ModuleInfo, Page, Rect};
+pub use module::{
+    Control, ControlKind, Feedback, Module, ModuleError, ModuleInfo, Page, Rect, ScBind,
+};
 pub use output::{Axis, HatDir, Output};

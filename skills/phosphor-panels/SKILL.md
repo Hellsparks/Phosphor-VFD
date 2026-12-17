@@ -90,6 +90,8 @@ Modules are JSON, `format: 2`; the bundled one is `modules/flight-deck.json`. Fi
 - For Star Citizen toggle actions use `latch: "pulse"`, or add `feedback` so the switch follows
   the game. Lamps and gauges need `feedback` and `output: {"out": "none"}`.
 - Optional `phone` per page: its own canvas and rects for portrait phones.
+- Optional `sc` per control: the Star Citizen actions it is for (`[{"map","action","dir?","mode?"}]`).
+  The `phosphor-vfd-mcp` server (`crates/vfd-mcp`) writes a game control profile from these.
 
 ## Checks (run all before finishing)
 

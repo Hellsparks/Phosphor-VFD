@@ -41,3 +41,6 @@ A toggle with a `feedback` signal always taps once per flip and follows the game
 
 - `accent: "warn"` draws a control amber.
 - `feedback`: see [[Star Citizen feedback|Star-Citizen-Feedback]].
+- `sc`: the Star Citizen actions the control is for, e.g.
+  `[{"map": "spaceship_movement", "action": "v_toggle_landing_system"}]` (dpads add `"dir"`).
+  The panel ignores it; the [[AI assistant (MCP)|AI-Assistant-MCP]] writes a game control profile from it.

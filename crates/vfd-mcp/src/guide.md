@@ -1,0 +1,82 @@
+# Phosphor VFD module guide (for the assistant)
+
+A **module** is the panel layout ("view") the phones and tablets show. It is JSON, `format: 2`:
+module → pages → controls. Each page has a fixed `canvas` (1120×640 is the standard tablet
+landscape size) and each control a pixel `rect` {x,y,w,h} inside it.
+
+## Control kinds
+
+| kind | use for | output |
+|---|---|---|
+| `button` | momentary press | digital (joy_button, hat, keys, macro) |
+| `hold` | press-and-hold actions, drawn amber | digital |
+| `toggle` | latching switch with a status lamp | digital; `latch`: `latch` (held while on) or `pulse` (tap per flip) |
+| `rocker` | toggle drawn as an OFF/ON strip | digital |
+| `slider` | vertical fader | `axis` |
+| `knob` | rotary dial | `axis` |
+| `dpad` | 4 directions | `dirs` {up,down,left,right} |
+| `stepper` | minus/plus pair | `dirs.down` (minus) and `dirs.up` (plus) |
+| `lamp` | indicator driven by a game signal | `{"out":"none"}` + `feedback` |
+| `gauge` | bar + readout of a numeric signal | `{"out":"none"}` + `feedback` {signal,max,unit} |
+| `label` | section header, 20 px tall | none |
+
+Outputs: `{"out":"joy_button","button":4}`, `{"out":"axis","axis":"z"}` (x y z rx ry rz slider dial),
+`{"out":"hat","dir":"up"}`, `{"out":"keys","keys":["lalt","d"]}`, `{"out":"macro","steps":[{"keys":["f1"],"hold_ms":40,"delay_ms":100}]}`, `{"out":"none"}`.
+Optional per control: `accent: "warn"` (amber), `initial`, `feedback`, `sc`.
+
+## Layout rules
+
+- 10 px grid, whole pixels. Touch targets at least 60×50, 10 px between controls.
+- A `label` 20 px tall above each group of controls.
+- Every interactive control has its own joystick button (1–56 works on Linux and Windows,
+  up to 128 with vJoy on Windows). No two sliders/knobs on the same axis. `auto_assign` does this.
+- Page `short` is the 1–4 letter soft key (FLT, CBT, PWR). Max 32 pages, 256 controls per page.
+- Optional `phone` per page: {canvas, rects:{id:rect}} for a portrait phone layout.
+
+## Game feedback (Star Citizen telemetry)
+
+`feedback`: {signal, on[], busy[], warn[], max, unit}. A toggle with feedback taps once per
+flip and follows the game. Signals: gear (retracted/deploying/deployed/retracting), vtol, landed,
+lights, mode (scm/navigation…), mode.spooled, hull, shield, shield.0–7, speed, fuel, qfuel,
+heading, vspeed, g, altitude, radar, boost, boost.output, boost.reserve, boost.critical,
+power.<powerplants|engines|weapons|coolers|life_support|shield_generators|…>,
+ifcs.<coupled|esp|gsafe|cruise|limiter|proximity|gravity|stability>,
+ann.<pwr|wpn|thr|shld|cool|qdrv|radr|prox|hit|misl> (nominal/minor_on/major_on…),
+decoy, noise (counts), health, oxygen, seat, in_ship, seated, ship. `list_signals` shows these
+plus what a running game is sending.
+
+## Star Citizen bindings (`sc`)
+
+`"sc":[{"map":"spaceship_movement","action":"v_toggle_landing_system"}]` on a control records
+which game action its output is for. For a dpad/stepper add `"dir":"up"` etc. Optional
+`"mode":"press"|"hold"|"double_tap"` becomes SC's activationMode. `sc_actions` searches the
+known action names; each says where it was seen (names change between patches, so tell the
+user to check new ones in game). `export_sc_profile` writes a control profile XML from these.
+For SC toggle actions use `latch: "pulse"` or a `feedback` signal, else the button stays held.
+
+## Recreating a picture of an in-game screen or MFD
+
+1. Read the picture: list the groups (headers), each element, its label, and whether it is a
+   push button, a switch with a state light, a held button, a fader/dial, a direction pad,
+   an indicator light or a bar/number readout.
+2. Map the picture onto a 1120×640 canvas (or the aspect ratio the user wants), snapping
+   every rect to 10 px. Keep the relative positions and sizes; enlarge tiny elements to the
+   60×50 minimum. Use several pages if the screen has tabs.
+3. Pick kinds (switch with light → toggle/rocker + feedback; indicator → lamp; bar → gauge;
+   text heading → label; anything dangerous → hold with accent warn).
+4. Look up actions with `sc_actions` and put them in `sc`; add `feedback` signals where the
+   game reports the state. Set `skin` to the closest maker look (aegis, anvil, argo, crusader,
+   drake, misc, origin, rsi, or omit for default phosphor green).
+5. `save_module` with `dry_run: true` (or `edit_module` + `auto_assign`) to validate and get
+   warnings, then `render_page` and compare the preview to the picture. Fix and repeat.
+6. Save with `activate: true` to put it on every connected panel right away.
+7. `export_sc_profile` to write the game profile; the user loads it in SC under
+   Options → Keybindings → Control Profiles (or the console: `pp_rebindkeys <file name>`).
+
+## When a kind does not fit
+
+If the picture needs something no kind can show (a radar scope, a text display, a two-axis
+pad), use the closest kind and say so. A new kind is real code: a TypeScript factory and CSS in
+`panel/src/controls`, the kind in `crates/vfd-core/src/module.rs` and the engine. Call
+`component_guide` for the step-by-step and the existing sources, then edit the repository and
+rebuild (`cd panel; and npm run build`, then `cargo build`).
