@@ -38,6 +38,9 @@ Everything else is in the **[wiki](https://github.com/Hellsparks/Phosphor-VFD/wi
 and HTTPS, the editor, every control and output, Star Citizen feedback, themes,
 troubleshooting and building from source. The wiki source is in [`docs/wiki`](docs/wiki).
 
+Which panel button fires which Star Citizen action: [Button and axis map](https://github.com/Hellsparks/Phosphor-VFD/wiki/Button-Map).
+What changed: [CHANGELOG](CHANGELOG.md).
+
 ## Skins
 
 ![Skins](docs/images/skins.png)
