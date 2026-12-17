@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn guide_has_the_plan() {
         assert!(
-            crate::tools::GUIDE.contains(&table()),
+            crate::tools::GUIDE.replace("\r\n", "\n").contains(&table()),
             "update the axis table in guide.md"
         );
     }
