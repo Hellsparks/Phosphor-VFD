@@ -163,8 +163,36 @@ fn modules(host: State<'_, Host>) -> Modules {
 
 /// Import a module file picked in the host window (bytes from a file input).
 #[tauri::command]
-fn import_module(host: State<'_, Host>, bytes: Vec<u8>) -> Result<ModuleInfo, String> {
-    host.library.import(&bytes).map_err(|e| e.to_string())
+fn import_module(
+    host: State<'_, Host>,
+    bytes: Vec<u8>,
+) -> Result<vfd_server::library::Imported, String> {
+    host.library.import_any(&bytes).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn components(host: State<'_, Host>) -> Vec<vfd_server::library::ComponentInfo> {
+    host.library.list_components()
+}
+
+/// Write a component file into the Downloads folder and return the path.
+#[tauri::command]
+fn export_component(app: AppHandle, host: State<'_, Host>, name: String) -> Result<String, String> {
+    let text = host
+        .library
+        .export_component(&name)
+        .map_err(|e| e.to_string())?;
+    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    let path = dir.join(format!("{name}.vfdc.json"));
+    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    Ok(path.display().to_string())
+}
+
+#[tauri::command]
+fn delete_component(host: State<'_, Host>, name: String) -> Result<(), String> {
+    host.library
+        .delete_component(&name)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -352,6 +380,9 @@ pub fn run() {
             platform,
             modules,
             import_module,
+            components,
+            export_component,
+            delete_component,
             activate_module,
             delete_module,
             export_module,

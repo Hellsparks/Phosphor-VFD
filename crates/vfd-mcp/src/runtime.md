@@ -68,6 +68,14 @@ It is loaded into the `controls` cascade layer, so skins still restyle it. Selec
 [data-id][data-state='on'] .pr-dot { background: var(--vfd-fg); box-shadow: var(--vfd-glow); }
 ```
 
+## Share it
+
+- `export_module` writes the module with every component it uses inside (`components`), so one
+  file is the whole panel. Importing it (host MODULES page or `import_module`) stores the
+  components too.
+- `export_component` writes one component as `<name>.vfdc.json`; import it the same way.
+- Importing a component with a name that already exists replaces it.
+
 ## Check it
 
 1. `save_component` (it reloads the panels), then `save_module` with the control.

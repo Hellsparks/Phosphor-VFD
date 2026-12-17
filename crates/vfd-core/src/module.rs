@@ -244,6 +244,70 @@ pub struct Module {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skin: Option<String>,
     pub pages: Vec<Page>,
+    /// Runtime components this module uses, carried along in exported files.
+    /// The library stores them in its components folder and keeps the module
+    /// itself without them.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub components: std::collections::BTreeMap<String, ComponentSource>,
+}
+
+/// The source of a runtime component (see `ControlKind::Custom`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ComponentSource {
+    pub js: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub css: String,
+}
+
+/// Largest component source file.
+pub const MAX_COMPONENT_BYTES: usize = 256 * 1024;
+
+/// A component shared on its own: `<name>.vfdc.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ComponentBundle {
+    /// Always "phosphor-component"; tells a component file from a module.
+    pub kind: String,
+    pub format: u32,
+    pub name: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub version: String,
+    #[serde(default)]
+    pub description: String,
+    pub js: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub css: String,
+}
+
+pub const COMPONENT_BUNDLE_KIND: &str = "phosphor-component";
+
+impl ComponentBundle {
+    pub fn check(&self) -> Result<(), ModuleError> {
+        if self.kind != COMPONENT_BUNDLE_KIND {
+            return Err(ModuleError::Invalid("not a component file".into()));
+        }
+        check_component(&self.name, &self.js, &self.css)
+    }
+}
+
+fn check_component(name: &str, js: &str, css: &str) -> Result<(), ModuleError> {
+    if !is_component_name(name) {
+        return Err(ModuleError::Invalid(format!(
+            "component name {name:?} must be 1-48 characters of a-z, 0-9, - and _"
+        )));
+    }
+    if js.len() > MAX_COMPONENT_BYTES || css.len() > MAX_COMPONENT_BYTES {
+        return Err(ModuleError::Invalid(format!(
+            "component {name:?} is over 256 KB"
+        )));
+    }
+    if !js.contains("export default") {
+        return Err(ModuleError::Invalid(format!(
+            "component {name:?} has no `export default`"
+        )));
+    }
+    Ok(())
 }
 
 /// Library listing entry.
@@ -312,6 +376,9 @@ impl Module {
     }
 
     pub fn validate(&self) -> Result<(), ModuleError> {
+        for (name, c) in &self.components {
+            check_component(name, &c.js, &c.css)?;
+        }
         let bad = |m: String| Err(ModuleError::Invalid(m));
         if self.format != FORMAT {
             return Err(ModuleError::Format(self.format));
@@ -701,6 +768,7 @@ pub mod migrate {
                 controls,
                 phone: None,
             }],
+            components: Default::default(),
         })
     }
 }

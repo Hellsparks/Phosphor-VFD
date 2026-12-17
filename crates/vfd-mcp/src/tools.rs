@@ -67,7 +67,7 @@ pub fn list() -> Value {
          "description":"Remove a module from the library. The built-in one cannot be deleted.",
          "inputSchema":schema(json!({"id":module_id}),&["id"]),"annotations":{"destructiveHint":true}},
         {"name":"import_module","title":"Import a module",
-         "description":"Import a module file (format 2 or 1 JSON, or a v1 .schelm zip) from a path on this computer, or JSON text, into the library.",
+         "description":"Import a module file (format 2 or 1 JSON, or a v1 .schelm zip) or a component file (.vfdc.json) from a path on this computer, or JSON text, into the library. Components a module file carries are stored too.",
          "inputSchema":schema(json!({"path":{"type":"string"},"json":{"type":"string"},"activate":{"type":"boolean"}}),&[])},
         {"name":"export_module","title":"Export a module",
          "description":"Module JSON to share; written to `path` when given (a folder gets <id>.json), else returned.",
@@ -101,6 +101,9 @@ pub fn list() -> Value {
         {"name":"get_component","title":"Get a runtime component",
          "description":"Source of a runtime component (js and css).",
          "inputSchema":schema(json!({"name":{"type":"string"}}),&["name"]),"annotations":{"readOnlyHint":true}},
+        {"name":"export_component","title":"Export a runtime component",
+         "description":"A component as a shareable file (<name>.vfdc.json, kind \"phosphor-component\"); written to `path` when given (a folder gets the file name), else returned. import_module imports these files too. Exported modules already carry the components they use.",
+         "inputSchema":schema(json!({"name":{"type":"string"},"path":{"type":"string"}}),&["name"])},
         {"name":"delete_component","title":"Delete a runtime component",
          "description":"Remove a runtime component's files. Controls that use it show an error box.",
          "inputSchema":schema(json!({"name":{"type":"string"}}),&["name"]),"annotations":{"destructiveHint":true}},
@@ -127,6 +130,7 @@ pub fn call(ctx: &Ctx, name: &str, a: &Value) -> Value {
         "test_output" => test_output(ctx, a),
         "component_guide" => component_guide(a),
         "save_component" => save_component(ctx, a),
+        "export_component" => export_component(ctx, a),
         "list_components" => Ok(text(pretty(&ctx.library.list_components()))),
         "get_component" => get_component(ctx, a),
         "delete_component" => delete_component(ctx, a),
@@ -182,7 +186,7 @@ fn store(ctx: &Ctx, m: &mut Module, activate: bool, dry_run: bool) -> Result<Str
         .collect();
     for c in m.controls() {
         if let Some(name) = c.component.as_deref() {
-            if !have.iter().any(|h| h == name) {
+            if !have.iter().any(|h| h == name) && !m.components.contains_key(name) {
                 warnings.push(format!(
                     "{}: component {name:?} is not in the components folder yet (save_component)",
                     c.id
@@ -301,7 +305,14 @@ fn import_module(ctx: &Ctx, a: &Value) -> R {
         (None, Some(j)) => j.as_bytes().to_vec(),
         _ => return Err("give path or json".into()),
     };
-    let info = ctx.library.import(&bytes).map_err(|e| e.to_string())?;
+    let info = match ctx.library.import_any(&bytes).map_err(|e| e.to_string())? {
+        library::Imported::Module(info) => info,
+        library::Imported::Component { name } => {
+            return Ok(text(format!(
+                "imported component {name}; use it with kind \"custom\", component \"{name}\""
+            )))
+        }
+    };
     let mut m = ctx.library.get(&info.id).map_err(|e| e.to_string())?;
     let report = store(ctx, &mut m, bool_arg(a, "activate"), false)?;
     Ok(text(format!("imported as {}\n{report}", info.id)))
@@ -639,6 +650,22 @@ not reloaded ({e}); panels get it on their next module load"
         }
     }
     Ok(text(report))
+}
+
+fn export_component(ctx: &Ctx, a: &Value) -> R {
+    let name = str_arg(a, "name").ok_or("name is required")?;
+    let json = ctx
+        .library
+        .export_component(name)
+        .map_err(|e| e.to_string())?;
+    match str_arg(a, "path") {
+        Some(p) => {
+            let path = out_path(p, &format!("{name}.vfdc.json"));
+            std::fs::write(&path, json).map_err(|e| format!("{}: {e}", path.display()))?;
+            Ok(text(format!("wrote {}", path.display())))
+        }
+        None => Ok(text(json)),
+    }
 }
 
 fn delete_component(ctx: &Ctx, a: &Value) -> R {
