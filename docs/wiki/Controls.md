@@ -15,7 +15,12 @@
 | `triangle` | Three-way split such as the power triangle. Drag the point; on release it taps `dirs.up` (reset) once, then each corner (`dirs.left`, `dirs.right`, `dirs.down`) as many times as it takes, up to `steps` (default 4) | per direction |
 | `lamp` | Shows a game signal, not pressable | none |
 | `gauge` | Bar and readout for a numeric game signal | none |
+| `xypad` | Two-way split on a square such as shield faces. Drag the marker; on release it taps `output` (reset) once, then `dirs.up`/`down` and `left`/`right` toward it, up to `steps` per side | reset + per direction |
 | `label` | Section header | none |
+| `deco` | Decoration: `shape` `frame` (outlined panel with the label in a header tab), `rule` or `hatch` | none |
+
+Buttons, holds and toggles take an optional `shape`: `hex`, `chevron_left`, `chevron_right` or
+`tab` (angled corners). `accent: "warn"` draws any control in the skin's warn colour.
 
 ## Outputs
 

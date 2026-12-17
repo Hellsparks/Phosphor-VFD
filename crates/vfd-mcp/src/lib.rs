@@ -1,5 +1,6 @@
 //! Phosphor VFD MCP server internals. See `main.rs` for the transport.
 
+pub mod axes;
 pub mod components;
 pub mod edit;
 pub mod host;

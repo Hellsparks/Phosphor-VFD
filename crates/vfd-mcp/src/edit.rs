@@ -384,17 +384,28 @@ pub fn auto_assign(m: &mut Value, first: u8) -> Result<String, String> {
             match kind {
                 ControlKind::Slider | ControlKind::Knob => {
                     if none(c.get("output")) {
-                        let axis = vfd_core::Axis::ALL
-                            .iter()
-                            .map(|a| format!("{a:?}").to_lowercase())
-                            .find(|a| !used_axes.contains(a))
+                        // the standard axis plan first, then spares, then anything free
+                        let axis = crate::axes::planned_for(c)
+                            .filter(|a| !used_axes.contains(*a))
+                            .or_else(|| {
+                                crate::axes::fallback_order().find(|a| !used_axes.contains(*a))
+                            })
+                            .map(str::to_string)
                             .ok_or("no free axes left (8 per device)")?;
                         used_axes.insert(axis.clone());
                         c["output"] = json!({"out":"axis","axis":axis});
                         changed.push(format!("{id}=axis {axis}"));
                     }
                 }
-                ControlKind::Dpad | ControlKind::Stepper | ControlKind::Triangle => {
+                ControlKind::Dpad
+                | ControlKind::Stepper
+                | ControlKind::Triangle
+                | ControlKind::Xypad => {
+                    if kind == ControlKind::Xypad && none(c.get("output")) {
+                        let b = take_button(&mut used_buttons)?;
+                        c["output"] = json!({"out":"joy_button","button":b});
+                        changed.push(format!("{id}=button {b} (reset)"));
+                    }
                     let dirs: &[&str] = if kind == ControlKind::Stepper {
                         &["down", "up"]
                     } else if kind == ControlKind::Triangle {

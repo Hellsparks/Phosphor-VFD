@@ -1,0 +1,49 @@
+@layer controls {
+  .vfd-deco { pointer-events: none; }
+  /* frame: outlined panel, angled top-right corner, label in a tab on the top edge */
+  .vfd-deco[data-shape='frame'] {
+    border: 1px solid var(--vfd-line-soft);
+    background: linear-gradient(180deg, rgb(var(--vfd-fg-rgb) / 0.045), transparent 40%);
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+  }
+  .vfd-deco[data-shape='frame']::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 23px;
+    height: 1px;
+    background: var(--vfd-line-soft);
+    transform-origin: 0 0;
+    transform: translate(-16px, 0) rotate(45deg);
+  }
+  .vfd-deco-tab {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    transform: translateX(-50%);
+    padding: 6px 18px 5px;
+    border: 1px solid var(--vfd-line);
+    border-top: 0;
+    background: var(--vfd-screen);
+    font: var(--vfd-weight) 13px var(--vfd-font);
+    letter-spacing: 0.2em;
+    color: var(--vfd-fg);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .vfd-deco-pip { position: absolute; left: 50%; top: 34px; width: 10px; height: 3px; transform: translateX(-50%); background: var(--vfd-fg); opacity: 0.6; }
+  /* rule: hairline with a centre tick and end caps */
+  .vfd-deco[data-shape='rule'] {
+    background:
+      linear-gradient(var(--vfd-fg), var(--vfd-fg)) 50% 50% / 14px 3px no-repeat,
+      linear-gradient(var(--vfd-line), var(--vfd-line)) 0 50% / 100% 1px no-repeat,
+      linear-gradient(var(--vfd-line), var(--vfd-line)) 0 50% / 1px 9px no-repeat,
+      linear-gradient(var(--vfd-line), var(--vfd-line)) 100% 50% / 1px 9px no-repeat;
+  }
+  /* hatch: striped plate, e.g. under a soft-key row or as a spacer */
+  .vfd-deco[data-shape='hatch'] {
+    border: 1px solid var(--vfd-line-soft);
+    background: repeating-linear-gradient(135deg, rgb(var(--vfd-fg-rgb) / 0.07) 0 2px, transparent 2px 9px);
+  }
+}

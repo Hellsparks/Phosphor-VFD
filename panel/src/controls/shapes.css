@@ -1,0 +1,39 @@
+@layer controls {
+  /*
+   * Shaped buttons, holds and toggles. The element is clipped to the shape and
+   * painted in the line colour; ::before, inset by the border width and clipped
+   * the same way, is the face. Corner brackets are off for shaped controls.
+   */
+  .vfd-ctl[data-shape] { --k: min(24px, 35%); isolation: isolate; border: 0; background: var(--vfd-line); clip-path: var(--shape); }
+  .vfd-ctl[data-shape='hex'] { --k: min(22px, 30%); --shape: polygon(var(--k) 0, calc(100% - var(--k)) 0, 100% 50%, calc(100% - var(--k)) 100%, var(--k) 100%, 0 50%); }
+  .vfd-ctl[data-shape='chevron_left'] { --shape: polygon(var(--k) 0, 100% 0, 100% 100%, var(--k) 100%, 0 50%); padding-left: calc(var(--k) * 0.6 + 8px); }
+  .vfd-ctl[data-shape='chevron_right'] { --shape: polygon(0 0, calc(100% - var(--k)) 0, 100% 50%, calc(100% - var(--k)) 100%, 0 100%); padding-right: calc(var(--k) * 0.6 + 8px); }
+  .vfd-ctl[data-shape='tab'] { --shape: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+  .vfd-ctl[data-shape]::before {
+    content: '';
+    position: absolute;
+    inset: 1.5px;
+    z-index: -1;
+    border: 0;
+    width: auto;
+    height: auto;
+    background: linear-gradient(var(--vfd-fill), var(--vfd-fill)), var(--vfd-screen);
+    clip-path: var(--shape);
+  }
+  .vfd-ctl[data-shape]::after { display: none; }
+  .vfd-ctl[data-shape]:is([data-kind='button'], [data-kind='hold'])[data-state='pressed'] { background: var(--vfd-fg); }
+  .vfd-ctl[data-shape]:is([data-kind='button'], [data-kind='hold'])[data-state='pressed']::before { background: var(--vfd-fg); }
+  .vfd-ctl[data-shape][data-state='on'] { background: var(--vfd-fg); }
+  .vfd-ctl[data-shape][data-state='on']::before { background: linear-gradient(var(--vfd-fill-on), var(--vfd-fill-on)), var(--vfd-screen); }
+  .vfd-ctl[data-shape][data-kind='hold'] { background: rgb(var(--vfd-warn-rgb) / 0.5); }
+  .vfd-ctl[data-shape][data-kind='hold'][data-state='pressed']::before { background: var(--vfd-warn); }
+  .vfd-ctl[data-shape] .vfd-out { left: calc(var(--k) * 0.6 + 6px); }
+
+  /* accent: warn, for hostile or dangerous actions (any shape) */
+  .vfd-ctl[data-accent='warn'] { border-color: rgb(var(--vfd-warn-rgb) / 0.55); color: var(--vfd-warn); }
+  .vfd-ctl[data-accent='warn']::before, .vfd-ctl[data-accent='warn']::after { border-color: var(--vfd-warn); }
+  .vfd-ctl[data-accent='warn'][data-shape] { background: rgb(var(--vfd-warn-rgb) / 0.75); }
+  .vfd-ctl[data-accent='warn'][data-shape]::before { background: linear-gradient(rgb(var(--vfd-warn-rgb) / 0.1), rgb(var(--vfd-warn-rgb) / 0.1)), var(--vfd-screen); }
+  .vfd-ctl[data-accent='warn'][data-state='pressed'] { background: var(--vfd-warn); color: var(--vfd-warn-ink); }
+  .vfd-ctl[data-accent='warn'][data-shape][data-state='pressed']::before { background: var(--vfd-warn); }
+}

@@ -381,7 +381,7 @@ impl Engine {
             return fx;
         };
         match (c.kind, msg) {
-            (ControlKind::Button, ClientMsg::Press { down: true, .. }) => {
+            (ControlKind::Button | ControlKind::Xypad, ClientMsg::Press { down: true, .. }) => {
                 if let Output::Macro { steps } = &c.output {
                     self.run_macro(steps, &mut fx);
                 } else {
@@ -428,7 +428,13 @@ impl Engine {
                     value: Value::Level(v),
                 }));
             }
-            (ControlKind::Dpad | ControlKind::Stepper | ControlKind::Triangle, ClientMsg::Dir { dir, down, .. }) => {
+            (
+                ControlKind::Dpad
+                | ControlKind::Stepper
+                | ControlKind::Triangle
+                | ControlKind::Xypad,
+                ClientMsg::Dir { dir, down, .. },
+            ) => {
                 if let Some(o) = c.dirs.as_ref().and_then(|d| d.get(dir)) {
                     let o = o.clone();
                     self.hold(Owner::Conn(conn), &lines_of(&o), down);

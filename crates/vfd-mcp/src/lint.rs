@@ -28,7 +28,9 @@ pub fn lint(m: &Module) -> Vec<String> {
     for p in &m.pages {
         for (i, a) in p.controls.iter().enumerate() {
             for b in &p.controls[i + 1..] {
-                if overlap(&a.rect, &b.rect) {
+                // deco sits behind other controls on purpose
+                let deco = a.kind == ControlKind::Deco || b.kind == ControlKind::Deco;
+                if !deco && overlap(&a.rect, &b.rect) {
                     w.push(format!("{}: {} and {} overlap", p.id, a.id, b.id));
                 }
             }
@@ -88,10 +90,24 @@ pub fn lint(m: &Module) -> Vec<String> {
                     a.id
                 ));
             }
+            if let Output::Axis { axis, .. } = &a.output {
+                let axis = format!("{axis:?}").to_lowercase();
+                for b in &a.sc {
+                    if let Some(want) = crate::axes::planned(&b.action) {
+                        if want != axis {
+                            w.push(format!(
+                                "{}: {} is on axis {want} in the standard axis plan, not {axis}",
+                                a.id, b.action
+                            ));
+                        }
+                    }
+                }
+            }
             if a.kind.is_interactive()
                 && a.kind != ControlKind::Dpad
                 && a.kind != ControlKind::Stepper
                 && a.kind != ControlKind::Triangle
+                && a.kind != ControlKind::Xypad
                 && matches!(a.output, Output::None)
             {
                 w.push(format!(

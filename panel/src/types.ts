@@ -11,7 +11,7 @@ export type Output =
   | { out: 'macro'; steps: { keys: string[]; hold_ms?: number; delay_ms?: number }[] }
   | { out: 'none' }
 
-export type ControlKind = 'button' | 'toggle' | 'hold' | 'rocker' | 'slider' | 'dpad' | 'knob' | 'stepper' | 'triangle' | 'lamp' | 'gauge' | 'label'
+export type ControlKind = 'button' | 'toggle' | 'hold' | 'rocker' | 'slider' | 'dpad' | 'knob' | 'stepper' | 'triangle' | 'xypad' | 'deco' | 'lamp' | 'gauge' | 'label'
 
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Canvas { w: number; h: number }
@@ -31,6 +31,8 @@ export interface Control {
   sc?: ScBind[]
   /** Triangle only: taps from the centre to a corner (default 4). */
   steps?: number
+  /** Outline for button/hold/toggle (hex, chevron_left, chevron_right, tab) or deco (frame, rule, hatch). */
+  shape?: string
 }
 
 /** A Star Citizen action, e.g. {map: 'spaceship_movement', action: 'v_toggle_landing_system'}. */

@@ -71,6 +71,18 @@ pub static SOURCES: &[(&str, &str)] = &[
         include_str!("../../../panel/src/controls/triangle.ts"),
     ),
     (
+        "panel/src/controls/xypad.ts",
+        include_str!("../../../panel/src/controls/xypad.ts"),
+    ),
+    (
+        "panel/src/controls/deco.ts",
+        include_str!("../../../panel/src/controls/deco.ts"),
+    ),
+    (
+        "panel/src/controls/shapes.css",
+        include_str!("../../../panel/src/controls/shapes.css"),
+    ),
+    (
         "panel/src/controls/stepper.ts",
         include_str!("../../../panel/src/controls/stepper.ts"),
     ),

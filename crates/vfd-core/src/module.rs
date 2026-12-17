@@ -50,6 +50,13 @@ pub enum ControlKind {
     /// `dirs.left`, `dirs.right` and `dirs.down` (the corners) to move the
     /// split there. `steps` is how many taps reach a corner from the centre.
     Triangle,
+    /// Two-way split on a square (e.g. shield faces). Drag a point; on
+    /// release the panel taps `output` (reset) once, then `dirs.up`/`dirs.down`
+    /// and `dirs.left`/`dirs.right` toward it, up to `steps` taps per side.
+    Xypad,
+    /// Decoration only: `shape` is `frame` (outlined panel with a header tab),
+    /// `rule` (hairline with ticks) or `hatch` (striped plate). Not pressable.
+    Deco,
     /// Status lamp driven by a game signal (`feedback`). Not pressable.
     Lamp,
     /// Bar and readout driven by a numeric game signal (`feedback`).
@@ -62,7 +69,7 @@ impl ControlKind {
     pub fn is_interactive(self) -> bool {
         !matches!(
             self,
-            ControlKind::Label | ControlKind::Lamp | ControlKind::Gauge
+            ControlKind::Label | ControlKind::Lamp | ControlKind::Gauge | ControlKind::Deco
         )
     }
     pub fn is_latching(self) -> bool {
@@ -139,9 +146,13 @@ pub struct Control {
     /// game control profile; the host itself never reads it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sc: Vec<ScBind>,
-    /// Triangle only: taps from the centre to a corner (default 4).
+    /// Triangle and xypad: taps from the centre to a corner or edge (default 4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steps: Option<u8>,
+    /// Outline: `hex`, `chevron_left`, `chevron_right` or `tab` for buttons,
+    /// holds and toggles; `frame`, `rule` or `hatch` for deco.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<String>,
 }
 
 /// One Star Citizen action bound to a control's output (or one of its `dirs`).
@@ -413,6 +424,18 @@ fn check_control(c: &Control) -> Result<(), ModuleError> {
             return bad("feedback max must be above 0");
         }
     }
+    if let Some(shape) = c.shape.as_deref() {
+        let ok = match c.kind {
+            ControlKind::Deco => true, // checked below
+            ControlKind::Button | ControlKind::Hold | ControlKind::Toggle => {
+                matches!(shape, "hex" | "chevron_left" | "chevron_right" | "tab")
+            }
+            _ => false,
+        };
+        if !ok {
+            return bad("shape must be hex, chevron_left, chevron_right or tab, on a button, hold or toggle");
+        }
+    }
     match c.kind {
         ControlKind::Slider | ControlKind::Knob => {
             if !matches!(c.output, Output::Axis { .. }) {
@@ -444,6 +467,34 @@ fn check_control(c: &Control) -> Result<(), ModuleError> {
                 if o.is_analog() {
                     return bad("dpad directions cannot be axes");
                 }
+            }
+        }
+        ControlKind::Xypad => {
+            let ok = c.dirs.as_ref().is_some_and(|d| {
+                d.up.is_some() && d.down.is_some() && d.left.is_some() && d.right.is_some()
+            });
+            if !ok {
+                return bad("xypad needs dirs.up, down, left and right");
+            }
+            for o in c.dirs.iter().flat_map(|d| d.iter()) {
+                check_output(o, &c.id)?;
+                if o.is_analog() {
+                    return bad("xypad directions cannot be axes");
+                }
+            }
+            if c.output.is_analog() {
+                return bad("xypad reset output cannot be an axis");
+            }
+            if c.steps.is_some_and(|n| !(1..=20).contains(&n)) {
+                return bad("steps must be 1-20");
+            }
+        }
+        ControlKind::Deco => {
+            if !matches!(c.output, Output::None) {
+                return bad("deco cannot fire outputs");
+            }
+            if !matches!(c.shape.as_deref(), None | Some("frame" | "rule" | "hatch")) {
+                return bad("deco shape must be frame, rule or hatch");
             }
         }
         ControlKind::Label => {}
@@ -576,6 +627,7 @@ pub mod migrate {
             };
             controls.push(Control {
                 steps: None,
+                shape: None,
                 id,
                 kind,
                 label,
@@ -654,7 +706,8 @@ mod tests {
             "down":{"out":"joy_button","button":3},"up":{"out":"joy_button","button":4}}"#;
         let m = Module::from_json(&json(full, r#""steps":6,"#)).unwrap();
         assert_eq!(m.control("pwr").unwrap().steps, Some(6));
-        let no_down = r#"{"left":{"out":"joy_button","button":1},"right":{"out":"joy_button","button":2}}"#;
+        let no_down =
+            r#"{"left":{"out":"joy_button","button":1},"right":{"out":"joy_button","button":2}}"#;
         assert!(Module::from_json(&json(no_down, "")).is_err());
         assert!(Module::from_json(&json(full, r#""steps":0,"#)).is_err());
     }

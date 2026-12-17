@@ -1,10 +1,12 @@
 @layer controls {
   .vfd-ctl[data-kind='triangle'] {
-    position: relative;
     justify-content: flex-start;
     gap: 4px;
     padding: 6px 6px 8px;
+    border-color: transparent;
+    background: none;
   }
+  .vfd-ctl[data-kind='triangle']::before, .vfd-ctl[data-kind='triangle']::after { display: none; }
   .vfd-ctl[data-kind='triangle'] .vfd-lbl { font-size: 13px; letter-spacing: 0.16em; color: var(--vfd-dim); }
   .vfd-tri { flex: 1; min-height: 0; width: 100%; touch-action: none; cursor: crosshair; overflow: visible; }
   .vfd-tri-grid { stroke: rgb(var(--vfd-fg-rgb) / 0.18); stroke-width: 0.6; }

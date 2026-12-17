@@ -8,6 +8,7 @@ export function shell(def: Control, tag: 'button' | 'div' = 'button'): HTMLEleme
     'data-kind': def.kind,
     'data-out': def.output?.out ?? 'none',
     'data-accent': def.accent,
+    'data-shape': def.shape,
     'data-id': def.id,
     type: tag === 'button' ? 'button' : undefined,
     'aria-label': def.label,
