@@ -8,6 +8,7 @@
 - [[Editor and modules|Editor-and-Modules]]
 - [[Controls and outputs|Controls]]
 - [[Star Citizen feedback|Star-Citizen-Feedback]]
+- [[Button and axis map|Button-Map]]
 - [[Themes]]
 - [[AI assistant (MCP)|AI-Assistant-MCP]]
 - [[Building from source|Building-from-Source]]

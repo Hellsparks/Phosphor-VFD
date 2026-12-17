@@ -67,6 +67,22 @@ pub static SOURCES: &[(&str, &str)] = &[
         include_str!("../../../panel/src/controls/stepper.css"),
     ),
     (
+        "panel/src/controls/triangle.ts",
+        include_str!("../../../panel/src/controls/triangle.ts"),
+    ),
+    (
+        "panel/src/controls/xypad.ts",
+        include_str!("../../../panel/src/controls/xypad.ts"),
+    ),
+    (
+        "panel/src/controls/deco.ts",
+        include_str!("../../../panel/src/controls/deco.ts"),
+    ),
+    (
+        "panel/src/controls/shapes.css",
+        include_str!("../../../panel/src/controls/shapes.css"),
+    ),
+    (
         "panel/src/controls/stepper.ts",
         include_str!("../../../panel/src/controls/stepper.ts"),
     ),
@@ -96,8 +112,14 @@ pub static SOURCES: &[(&str, &str)] = &[
     ),
 ];
 
+/// How to write a runtime component (no rebuild).
+pub const RUNTIME: &str = include_str!("runtime.md");
+
 pub fn get(path: &str) -> Option<&'static str> {
     let path = path.trim_start_matches("./");
+    if path == "runtime" || path == "runtime.md" {
+        return Some(RUNTIME);
+    }
     SOURCES
         .iter()
         .find(|(p, _)| *p == path || p.rsplit('/').next() == Some(path))

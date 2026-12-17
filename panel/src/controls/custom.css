@@ -1,0 +1,15 @@
+@layer controls {
+  .vfd-custom { display: flex; }
+  .vfd-custom > * { flex: 1; min-width: 0; min-height: 0; position: relative; }
+  .vfd-custom > .vfd-custom-err {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed var(--vfd-line);
+    font: 400 10px var(--vfd-mono);
+    color: var(--vfd-dim);
+    text-align: center;
+    padding: 4px;
+  }
+  .vfd-custom[data-state='error'] > .vfd-custom-err { border-color: var(--vfd-warn); color: var(--vfd-warn); }
+}

@@ -355,16 +355,22 @@ pub fn auto_assign(m: &mut Value, first: u8) -> Result<String, String> {
             }
         }
     }
-    let mut next = first.max(1) as u64;
-    let mut take_button = |used: &mut HashSet<u64>| -> Result<u64, String> {
-        while used.contains(&next) {
-            next += 1;
-        }
-        if next > 128 {
-            return Err("no free joystick buttons left".into());
-        }
-        used.insert(next);
-        Ok(next)
+    // buttons for actions outside the plan: spares, then any free one the
+    // plan does not reserve (from `first`), then above the Linux 56
+    let reserved: HashSet<u64> = crate::buttons::reserved_buttons().collect();
+    let order: Vec<u64> = crate::buttons::SPARE
+        .iter()
+        .copied()
+        .chain((first.max(1) as u64..=128).filter(|b| !reserved.contains(b)))
+        .collect();
+    let take_button = |used: &mut HashSet<u64>| -> Result<u64, String> {
+        let b = order
+            .iter()
+            .copied()
+            .find(|b| !used.contains(b))
+            .ok_or("no free joystick buttons left")?;
+        used.insert(b);
+        Ok(b)
     };
     let none = |o: Option<&Value>| {
         o.is_none_or(|o| {
@@ -381,22 +387,75 @@ pub fn auto_assign(m: &mut Value, first: u8) -> Result<String, String> {
                 .and_then(|k| serde_json::from_value(k.clone()).ok());
             let Some(kind) = kind else { continue };
             let id = c["id"].as_str().unwrap_or("?").to_string();
+            // the button plan first: an unbound output whose sc action is planned
+            let sc: Vec<Value> = c
+                .get("sc")
+                .and_then(|s| s.as_array())
+                .cloned()
+                .unwrap_or_default();
+            for b in &sc {
+                let (Some(action), dir) = (
+                    b.get("action").and_then(|a| a.as_str()),
+                    b.get("dir").and_then(|d| d.as_str()),
+                ) else {
+                    continue;
+                };
+                let Some(o) = crate::buttons::planned(action) else {
+                    continue;
+                };
+                let slot = match dir {
+                    Some(d) => {
+                        if !c.get("dirs").is_some_and(|d| d.is_object()) {
+                            c["dirs"] = json!({});
+                        }
+                        &mut c["dirs"][d]
+                    }
+                    None => &mut c["output"],
+                };
+                if none(Some(slot)) {
+                    if let Some(n) = o.get("button").and_then(|b| b.as_u64()) {
+                        used_buttons.insert(n);
+                    }
+                    if o.get("out").and_then(|x| x.as_str()) == Some("hat") {
+                        hat_used = true;
+                    }
+                    *slot = o.clone();
+                    changed.push(format!(
+                        "{id}{}={} (plan)",
+                        dir.map(|d| format!(".{d}")).unwrap_or_default(),
+                        crate::buttons::key(&o).unwrap_or_default()
+                    ));
+                }
+            }
             match kind {
                 ControlKind::Slider | ControlKind::Knob => {
                     if none(c.get("output")) {
-                        let axis = vfd_core::Axis::ALL
-                            .iter()
-                            .map(|a| format!("{a:?}").to_lowercase())
-                            .find(|a| !used_axes.contains(a))
+                        // the standard axis plan first, then spares, then anything free
+                        let axis = crate::axes::planned_for(c)
+                            .filter(|a| !used_axes.contains(*a))
+                            .or_else(|| {
+                                crate::axes::fallback_order().find(|a| !used_axes.contains(*a))
+                            })
+                            .map(str::to_string)
                             .ok_or("no free axes left (8 per device)")?;
                         used_axes.insert(axis.clone());
                         c["output"] = json!({"out":"axis","axis":axis});
                         changed.push(format!("{id}=axis {axis}"));
                     }
                 }
-                ControlKind::Dpad | ControlKind::Stepper => {
+                ControlKind::Dpad
+                | ControlKind::Stepper
+                | ControlKind::Triangle
+                | ControlKind::Xypad => {
+                    if kind == ControlKind::Xypad && none(c.get("output")) {
+                        let b = take_button(&mut used_buttons)?;
+                        c["output"] = json!({"out":"joy_button","button":b});
+                        changed.push(format!("{id}=button {b} (reset)"));
+                    }
                     let dirs: &[&str] = if kind == ControlKind::Stepper {
                         &["down", "up"]
+                    } else if kind == ControlKind::Triangle {
+                        &["left", "right", "down", "up"]
                     } else {
                         &["up", "down", "left", "right"]
                     };
@@ -421,7 +480,11 @@ pub fn auto_assign(m: &mut Value, first: u8) -> Result<String, String> {
                         }
                     }
                 }
-                k if k.is_interactive() && none(c.get("output")) => {
+                k if k.is_interactive()
+                    && none(c.get("output"))
+                    && !(k == ControlKind::Custom
+                        && c.get("dirs").is_some_and(|d| d.is_object())) =>
+                {
                     let b = take_button(&mut used_buttons)?;
                     c["output"] = json!({"out":"joy_button","button":b});
                     changed.push(format!("{id}=button {b}"));
@@ -460,6 +523,8 @@ mod tests {
             json!({"op":"add_control","page":"FLI","control":{"kind":"toggle","label":"Gear","rect":{"x":150,"y":0,"w":140,"h":96}}}),
             json!({"op":"add_control","page":"0","control":{"kind":"slider","label":"Thr","rect":{"x":300,"y":0,"w":80,"h":400}}}),
             json!({"op":"add_control","page":"flight","control":{"kind":"dpad","label":"Shd","rect":{"x":400,"y":0,"w":200,"h":200}}}),
+            json!({"op":"add_control","page":"flight","control":{"kind":"toggle","label":"Lights","rect":{"x":0,"y":200,"w":140,"h":96},
+                "sc":[{"map":"lights_controller","action":"v_lights"}]}}),
             json!({"op":"auto_assign"}),
         ] {
             apply(&mut m, &op).unwrap();
@@ -470,11 +535,16 @@ mod tests {
         assert!(module.control("gear-2").is_some());
         assert_eq!(
             module.control("gear").unwrap().output.short_label(),
-            "JOY 01"
+            "JOY 05"
         );
+        // past the spare, skip what the button plan reserves
         assert_eq!(
             module.control("gear-2").unwrap().output.short_label(),
-            "JOY 02"
+            "JOY 57"
+        );
+        assert_eq!(
+            module.control("lights").unwrap().output.short_label(),
+            "JOY 34"
         );
         assert!(module.control("thr").unwrap().output.is_analog());
     }

@@ -324,6 +324,7 @@ pub async fn start(config: Config, out: Box<dyn OutputSink>) -> std::io::Result<
     let router = Router::new()
         .route("/ws", get(ws_upgrade))
         .route("/api/info", get(info))
+        .route("/components/{file}", get(component_file))
         .fallback(static_file)
         .with_state(app.clone());
 
@@ -445,6 +446,30 @@ async fn static_file(uri: Uri) -> Response {
             (header::CACHE_CONTROL, cache.to_string()),
         ],
         file.data.into_owned(),
+    )
+        .into_response()
+}
+
+/// Runtime components from the library's `components/` folder. Never cached,
+/// so a saved component shows on the next module load.
+async fn component_file(
+    axum::extract::Path(file): axum::extract::Path<String>,
+    State(app): State<App>,
+) -> Response {
+    let Some(bytes) = app.library.as_ref().and_then(|l| l.component_file(&file)) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let mime = if file.ends_with(".css") {
+        "text/css; charset=utf-8"
+    } else {
+        "text/javascript; charset=utf-8"
+    };
+    (
+        [
+            (header::CONTENT_TYPE, mime.to_string()),
+            (header::CACHE_CONTROL, "no-cache".to_string()),
+        ],
+        bytes,
     )
         .into_response()
 }

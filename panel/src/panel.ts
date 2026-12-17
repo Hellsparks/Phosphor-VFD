@@ -1,4 +1,4 @@
-import { controls, resetLabelCounter, type ControlView } from './controls'
+import { controls, reloadComponents, resetLabelCounter, type ControlView } from './controls'
 import { h } from './dom'
 import type { Link, LinkState } from './net'
 import type { Module, Page, Rect, ServerMsg, Signal, Value } from './types'
@@ -73,6 +73,7 @@ export class Panel {
         this.build()
         break
       case 'module': {
+        reloadComponents()
         // Swap in place: keep the page you are on (by id) and fullscreen.
         const pageId = this.page()?.id
         this.module = m.module
@@ -193,7 +194,22 @@ export class Panel {
     for (const c of p.controls) {
       const r = lay.rect(c.id, c.rect)
       if (!r) continue
-      const view = controls[c.kind](c, ctx)
+      // a kind this panel build does not know (a newer host) or a control that throws
+      // must not blank the whole page: show a box and keep going
+      let view: ControlView
+      try {
+        const make = controls[c.kind]
+        if (!make) throw new Error(`unknown kind ${c.kind}; reload the panel`)
+        view = make(c, ctx)
+      } catch (e) {
+        console.error(c.id, e)
+        view = controls.custom({ ...c, kind: 'custom', component: undefined }, ctx)
+        view.el.replaceChildren(Object.assign(document.createElement('span'), {
+          className: 'vfd-custom-err',
+          textContent: `${c.label ?? c.id}: ${e instanceof Error ? e.message : 'failed'}`,
+        }))
+        view.el.dataset.state = 'error'
+      }
       Object.assign(view.el.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` })
       const v = this.state[c.id]
       if (v !== undefined) view.set?.(v)

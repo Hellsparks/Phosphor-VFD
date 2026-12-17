@@ -28,7 +28,9 @@ pub fn lint(m: &Module) -> Vec<String> {
     for p in &m.pages {
         for (i, a) in p.controls.iter().enumerate() {
             for b in &p.controls[i + 1..] {
-                if overlap(&a.rect, &b.rect) {
+                // deco sits behind other controls on purpose
+                let deco = a.kind == ControlKind::Deco || b.kind == ControlKind::Deco;
+                if !deco && overlap(&a.rect, &b.rect) {
                     w.push(format!("{}: {} and {} overlap", p.id, a.id, b.id));
                 }
             }
@@ -88,9 +90,40 @@ pub fn lint(m: &Module) -> Vec<String> {
                     a.id
                 ));
             }
+            if let Ok(cv) = serde_json::to_value(a) {
+                for (o, action) in crate::buttons::bindings(&cv) {
+                    if let (Some(want), Some(have)) =
+                        (crate::buttons::planned(&action), crate::buttons::key(&o))
+                    {
+                        let want = crate::buttons::key(&want).unwrap_or_default();
+                        if want != have {
+                            w.push(format!(
+                                "{}: {action} is on {want} in the button plan, not {have}",
+                                a.id
+                            ));
+                        }
+                    }
+                }
+            }
+            if let Output::Axis { axis, .. } = &a.output {
+                let axis = format!("{axis:?}").to_lowercase();
+                for b in &a.sc {
+                    if let Some(want) = crate::axes::planned(&b.action) {
+                        if want != axis {
+                            w.push(format!(
+                                "{}: {} is on axis {want} in the standard axis plan, not {axis}",
+                                a.id, b.action
+                            ));
+                        }
+                    }
+                }
+            }
             if a.kind.is_interactive()
                 && a.kind != ControlKind::Dpad
                 && a.kind != ControlKind::Stepper
+                && a.kind != ControlKind::Triangle
+                && a.kind != ControlKind::Xypad
+                && !(a.kind == ControlKind::Custom && a.dirs.is_some())
                 && matches!(a.output, Output::None)
             {
                 w.push(format!(

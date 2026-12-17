@@ -15,6 +15,7 @@ use vfd_core::{Axis, Module, Output};
 pub const SOURCES: &[(&str, &str)] = &[
     ("5.0", "action allowlist of the 5.0 PTU telemetry service (github.com/magmahindenburg/StarCitizenTelemetry)"),
     ("2025", "a joystick profile exported in 2025 (gist.github.com/coderberry/dc8eb8f41bc6a0175e564bc3bff072b0)"),
+    ("4.x", "defaultProfile.xml of an installed 4.x LIVE build (2026); the most current"),
     ("3.0", "a full 3.0 keyboard export (gist.github.com/an3k/1fe4a6782e1d21e7821f64af208a22b5); oldest, most likely renamed"),
 ];
 
@@ -43,6 +44,215 @@ macro_rules! a {
 }
 
 pub static CATALOG: &[Action] = &[
+    // seen in the installed 4.x game (defaultProfile.xml)
+    a!(
+        "Speed limiter axis",
+        "spaceship_movement",
+        "v_ifcs_speed_limiter_abs",
+        "slider",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Acceleration limiter axis",
+        "spaceship_movement",
+        "v_accel_range_abs",
+        "slider",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Mining laser power axis",
+        "spaceship_mining",
+        "v_mining_throttle",
+        "slider",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Salvage beam spacing axis",
+        "spaceship_salvage",
+        "v_salvage_beam_spacing_abs",
+        "slider",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Weapon convergence axis",
+        "spaceship_weapons",
+        "v_weapon_convergence_distance_abs",
+        "knob",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Camera zoom axis",
+        "spaceship_view",
+        "v_view_dynamic_zoom_abs",
+        "slider",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Speed limiter toggle",
+        "spaceship_movement",
+        "v_ifcs_speed_limiter_toggle",
+        "toggle",
+        "ifcs.limiter",
+        "4.x"
+    ),
+    a!(
+        "Power triangle: more to weapons",
+        "spaceship_power",
+        "v_engineering_assignment_weapons_increase",
+        "triangle",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Power triangle: more to shields",
+        "spaceship_power",
+        "v_engineering_assignment_shields_increase",
+        "triangle",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Power triangle: more to engines",
+        "spaceship_power",
+        "v_engineering_assignment_engine_increase",
+        "triangle",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Power triangle reset",
+        "spaceship_power",
+        "v_engineering_assignment_reset",
+        "triangle",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Max power up",
+        "spaceship_power",
+        "v_power_throttle_up",
+        "stepper",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Max power down",
+        "spaceship_power",
+        "v_power_throttle_down",
+        "stepper",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Gimbal lock toggle",
+        "spaceship_weapons",
+        "v_weapon_gimbals_state_toggle",
+        "toggle",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Pin selected target",
+        "spaceship_targeting",
+        "v_target_pin_selected",
+        "button",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Target under reticle",
+        "spaceship_targeting_advanced",
+        "v_target_under_reticle",
+        "button",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Cycle hostile back",
+        "spaceship_targeting_advanced",
+        "v_target_cycle_hostile_back",
+        "button",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Target nearest hostile (cycle reset)",
+        "spaceship_targeting_advanced",
+        "v_target_cycle_hostile_reset",
+        "button",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Cycle friendly forward",
+        "spaceship_targeting_advanced",
+        "v_target_cycle_friendly_fwd",
+        "stepper",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Cycle friendly back",
+        "spaceship_targeting_advanced",
+        "v_target_cycle_friendly_back",
+        "stepper",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Cycle pinned forward",
+        "spaceship_targeting_advanced",
+        "v_target_cycle_pinned_fwd",
+        "stepper",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Cycle pinned back",
+        "spaceship_targeting_advanced",
+        "v_target_cycle_pinned_back",
+        "stepper",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Cycle subsystem forward",
+        "spaceship_targeting_advanced",
+        "v_target_cycle_subitem_fwd",
+        "stepper",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Cycle subsystem back",
+        "spaceship_targeting_advanced",
+        "v_target_cycle_subitem_back",
+        "stepper",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Subsystem reset",
+        "spaceship_targeting_advanced",
+        "v_target_cycle_subitem_reset",
+        "button",
+        "",
+        "4.x"
+    ),
+    a!(
+        "Free look",
+        "spaceship_view",
+        "v_view_freelook_mode",
+        "hold",
+        "",
+        "4.x"
+    ),
     // flight systems
     a!(
         "Landing gear toggle",

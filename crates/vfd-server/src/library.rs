@@ -149,6 +149,18 @@ impl Library {
         if m.id == BUILTIN_ID || m.id == safe_id(BUILTIN_ID) {
             return Err(LibraryError::Builtin);
         }
+        // components carried in the file go to the components folder
+        for (name, c) in &m.components {
+            self.save_component(name, &c.js, Some(&c.css))?;
+        }
+        let mut bare;
+        let m = if m.components.is_empty() {
+            m
+        } else {
+            bare = m.clone();
+            bare.components.clear();
+            &bare
+        };
         let text = serde_json::to_string_pretty(m).expect("serialisable");
         let tmp = self.dir.join(format!(".{}.tmp", safe_id(&m.id)));
         std::fs::write(&tmp, text)?;
@@ -167,8 +179,53 @@ impl Library {
         Ok(())
     }
 
+    /// Module JSON to share, with the runtime components it uses inside.
     pub fn export(&self, id: &str) -> Result<String, LibraryError> {
-        Ok(serde_json::to_string_pretty(&self.get(id)?).expect("serialisable"))
+        let mut m = self.get(id)?;
+        for name in m
+            .controls()
+            .filter_map(|c| c.component.clone())
+            .collect::<Vec<_>>()
+        {
+            if let Some(js) = self.component_file(&format!("{name}.js")) {
+                let css = self
+                    .component_file(&format!("{name}.css"))
+                    .map(|c| String::from_utf8_lossy(&c).into_owned())
+                    .unwrap_or_default();
+                m.components.insert(
+                    name,
+                    vfd_core::module::ComponentSource {
+                        js: String::from_utf8_lossy(&js).into_owned(),
+                        css,
+                    },
+                );
+            }
+        }
+        Ok(serde_json::to_string_pretty(&m).expect("serialisable"))
+    }
+
+    /// Import a module file or a component file (`kind: "phosphor-component"`).
+    pub fn import_any(&self, bytes: &[u8]) -> Result<Imported, LibraryError> {
+        if bytes.len() > MAX_IMPORT_BYTES {
+            return Err(LibraryError::TooLarge);
+        }
+        if let Some(b) = std::str::from_utf8(bytes)
+            .ok()
+            .and_then(|t| {
+                serde_json::from_str::<serde_json::Value>(t.trim_start_matches('\u{feff}')).ok()
+            })
+            .filter(|v| {
+                v.get("kind").and_then(|k| k.as_str())
+                    == Some(vfd_core::module::COMPONENT_BUNDLE_KIND)
+            })
+        {
+            let b: vfd_core::module::ComponentBundle = serde_json::from_value(b)
+                .map_err(|e| LibraryError::NotAModule(format!("component file: {e}")))?;
+            b.check()?;
+            self.save_component(&b.name, &b.js, Some(&b.css))?;
+            return Ok(Imported::Component { name: b.name });
+        }
+        self.import(bytes).map(Imported::Module)
     }
 
     pub fn active_id(&self) -> String {
@@ -251,5 +308,177 @@ mod tests {
         assert!(parse_upload(b"PK\x03\x04nope").is_err());
         assert!(parse_upload(b"{\"format\":9}").is_err());
         assert!(parse_upload(&[0xff, 0xfe]).is_err());
+    }
+}
+
+/// A runtime component: `components/<name>.js` and optional `<name>.css`.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ComponentInfo {
+    pub name: String,
+    pub css: bool,
+    pub bytes: u64,
+}
+
+pub use vfd_core::module::MAX_COMPONENT_BYTES;
+
+/// What `import_any` stored.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Imported {
+    Module(ModuleInfo),
+    Component { name: String },
+}
+
+impl Library {
+    /// Where runtime components live, next to `modules/`.
+    pub fn components_dir(&self) -> PathBuf {
+        self.dir
+            .parent()
+            .map(|p| p.join("components"))
+            .unwrap_or_else(|| PathBuf::from("components"))
+    }
+
+    pub fn list_components(&self) -> Vec<ComponentInfo> {
+        let dir = self.components_dir();
+        let mut out: Vec<ComponentInfo> = std::fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let p = e.path();
+                let name = p.file_stem()?.to_str()?.to_string();
+                (p.extension()? == "js" && vfd_core::module::is_component_name(&name)).then(|| {
+                    ComponentInfo {
+                        css: dir.join(format!("{name}.css")).exists(),
+                        bytes: e.metadata().map(|m| m.len()).unwrap_or(0),
+                        name,
+                    }
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out
+    }
+
+    /// Read `<name>.js` or `<name>.css`.
+    pub fn component_file(&self, file: &str) -> Option<Vec<u8>> {
+        let (name, ext) = file.rsplit_once('.')?;
+        if !vfd_core::module::is_component_name(name) || !matches!(ext, "js" | "css") {
+            return None;
+        }
+        std::fs::read(self.components_dir().join(file)).ok()
+    }
+
+    /// Write a component. `css` None leaves an existing stylesheet alone;
+    /// an empty string removes it.
+    pub fn save_component(
+        &self,
+        name: &str,
+        js: &str,
+        css: Option<&str>,
+    ) -> Result<(), LibraryError> {
+        if !vfd_core::module::is_component_name(name) {
+            return Err(LibraryError::NotAModule(
+                "component name must be 1-48 characters of a-z, 0-9, - and _".into(),
+            ));
+        }
+        if js.len() > MAX_COMPONENT_BYTES || css.is_some_and(|c| c.len() > MAX_COMPONENT_BYTES) {
+            return Err(LibraryError::TooLarge);
+        }
+        let dir = self.components_dir();
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(dir.join(format!("{name}.js")), js)?;
+        match css {
+            Some("") => {
+                let _ = std::fs::remove_file(dir.join(format!("{name}.css")));
+            }
+            Some(c) => std::fs::write(dir.join(format!("{name}.css")), c)?,
+            None => {}
+        }
+        Ok(())
+    }
+
+    /// A component as a shareable file (`<name>.vfdc.json`).
+    pub fn export_component(&self, name: &str) -> Result<String, LibraryError> {
+        let js = self
+            .component_file(&format!("{name}.js"))
+            .ok_or_else(|| LibraryError::NotFound(name.into()))?;
+        let css = self
+            .component_file(&format!("{name}.css"))
+            .map(|c| String::from_utf8_lossy(&c).into_owned())
+            .unwrap_or_default();
+        let b = vfd_core::module::ComponentBundle {
+            kind: vfd_core::module::COMPONENT_BUNDLE_KIND.into(),
+            format: 1,
+            name: name.into(),
+            author: String::new(),
+            version: String::new(),
+            description: String::new(),
+            js: String::from_utf8_lossy(&js).into_owned(),
+            css,
+        };
+        Ok(serde_json::to_string_pretty(&b).expect("serialisable"))
+    }
+
+    pub fn delete_component(&self, name: &str) -> Result<(), LibraryError> {
+        if !vfd_core::module::is_component_name(name) {
+            return Err(LibraryError::NotFound(name.into()));
+        }
+        let dir = self.components_dir();
+        let js = dir.join(format!("{name}.js"));
+        if !js.exists() {
+            return Err(LibraryError::NotFound(name.into()));
+        }
+        std::fs::remove_file(js)?;
+        let _ = std::fs::remove_file(dir.join(format!("{name}.css")));
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod component_tests {
+    use super::*;
+
+    #[test]
+    fn components_round_trip_and_reject_bad_names() {
+        let tmp = std::env::temp_dir().join(format!("vfd-comp-{}", std::process::id()));
+        let lib = Library::open(&tmp).unwrap();
+        lib.save_component(
+            "ring",
+            "export default () => ({ el: document.body })",
+            Some(".r{}"),
+        )
+        .unwrap();
+        assert_eq!(lib.list_components()[0].name, "ring");
+        assert!(lib.list_components()[0].css);
+        assert!(lib.component_file("ring.js").is_some());
+        assert!(lib.component_file("../modules/x.js").is_none());
+        assert!(lib.component_file("ring.html").is_none());
+        assert!(lib.save_component("../evil", "", None).is_err());
+        // a module carries its component through export and import
+        let mut m = builtin();
+        m.id = "uses-ring".into();
+        m.pages[0].controls[0].kind = vfd_core::ControlKind::Custom;
+        m.pages[0].controls[0].component = Some("ring".into());
+        m.pages[0].controls[0].shape = None;
+        lib.save(&m).unwrap();
+        let file = lib.export("uses-ring").unwrap();
+        assert!(file.contains("\"components\""));
+        let shared = lib.export_component("ring").unwrap();
+        lib.delete_component("ring").unwrap();
+        lib.import(file.as_bytes()).unwrap();
+        assert!(lib.component_file("ring.js").is_some());
+        assert!(!std::fs::read_to_string(lib.path("uses-ring"))
+            .unwrap()
+            .contains("\"components\""));
+        lib.delete_component("ring").unwrap();
+        assert!(matches!(
+            lib.import_any(shared.as_bytes()).unwrap(),
+            Imported::Component { .. }
+        ));
+        assert!(lib.component_file("ring.css").is_some());
+        lib.delete_component("ring").unwrap();
+        assert!(lib.list_components().is_empty());
+        let _ = std::fs::remove_dir_all(tmp);
     }
 }

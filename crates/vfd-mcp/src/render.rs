@@ -98,11 +98,100 @@ pub fn svg(page: &Page, skin: &str, show_bindings: bool) -> String {
                 );
                 continue;
             }
+            ControlKind::Deco => {
+                let shape = c.shape.as_deref().unwrap_or("frame");
+                match shape {
+                    "rule" => {
+                        let my = y + ch / 2.0;
+                        let _ = write!(
+                            s,
+                            r#"<line x1="{x}" y1="{my}" x2="{}" y2="{my}" stroke="{col}" stroke-opacity="0.35"/><rect x="{}" y="{}" width="10" height="3" fill="{col}" fill-opacity="0.6"/>"#,
+                            x + cw,
+                            cx - 5.0,
+                            my - 1.5
+                        );
+                    }
+                    "hatch" => {
+                        let _ = write!(
+                            s,
+                            r#"<rect x="{x}" y="{y}" width="{cw}" height="{ch}" fill="{col}" fill-opacity="0.07"/>"#
+                        );
+                    }
+                    _ => {
+                        let _ = write!(
+                            s,
+                            r#"<rect x="{x}" y="{y}" width="{cw}" height="{ch}" fill="{col}" fill-opacity="0.02" stroke="{col}" stroke-opacity="0.25"/>"#
+                        );
+                        if !c.label.is_empty() {
+                            let _ = write!(
+                                s,
+                                r#"<text x="{cx}" y="{}" font-size="13" fill="{}" text-anchor="middle" letter-spacing="2">{label}</text>"#,
+                                y + 18.0,
+                                p.dim
+                            );
+                        }
+                    }
+                }
+                continue;
+            }
             _ => {
-                let _ = write!(
-                    s,
-                    r#"<rect x="{x}" y="{y}" width="{cw}" height="{ch}" rx="4" fill="{col}" fill-opacity="0.04" stroke="{col}" stroke-opacity="0.45"/>"#
-                );
+                let k = (ch * 0.35).min(24.0);
+                let pts = match c.shape.as_deref() {
+                    Some("hex") => Some(format!(
+                        "{},{y} {},{y} {},{} {},{} {},{} {x},{}",
+                        x + k,
+                        x + cw - k,
+                        x + cw,
+                        y + ch / 2.0,
+                        x + cw - k,
+                        y + ch,
+                        x + k,
+                        y + ch,
+                        y + ch / 2.0
+                    )),
+                    Some("chevron_left") => Some(format!(
+                        "{},{y} {},{y} {},{} {},{} {x},{}",
+                        x + k,
+                        x + cw,
+                        x + cw,
+                        y + ch,
+                        x + k,
+                        y + ch,
+                        y + ch / 2.0
+                    )),
+                    Some("chevron_right") => Some(format!(
+                        "{x},{y} {},{y} {},{} {},{} {x},{}",
+                        x + cw - k,
+                        x + cw,
+                        y + ch / 2.0,
+                        x + cw - k,
+                        y + ch,
+                        y + ch
+                    )),
+                    Some("tab") => Some(format!(
+                        "{x},{y} {},{y} {},{} {},{} {},{} {x},{}",
+                        x + cw - 12.0,
+                        x + cw,
+                        y + 12.0,
+                        x + cw,
+                        y + ch,
+                        x + 12.0,
+                        y + ch,
+                        y + ch - 12.0
+                    )),
+                    _ => None,
+                };
+                if let Some(pts) = pts {
+                    let _ = write!(
+                        s,
+                        r#"<polygon points="{pts}" fill="{col}" fill-opacity="0.04" stroke="{col}" stroke-opacity="0.45"/>"#
+                    );
+                } else {
+                    let _ = write!(
+                        s,
+                        r#"<rect x="{x}" y="{y}" width="{cw}" height="{ch}" rx="4" fill="{col}" fill-opacity="0.04" stroke="{col}" stroke-opacity="0.45"/>"#
+                    );
+                }
             }
         }
         match c.kind {
@@ -160,6 +249,43 @@ pub fn svg(page: &Page, skin: &str, show_bindings: bool) -> String {
                     );
                 }
             }
+            ControlKind::Triangle => {
+                let cy = y + ch / 2.0 + 8.0;
+                let a = (cw.min(ch - 30.0) * 0.42).max(10.0);
+                let (lx, rx, ty, by) = (cx - a, cx + a, cy - a * 0.6, cy + a * 0.8);
+                let _ = write!(
+                    s,
+                    r#"<polygon points="{lx},{ty} {rx},{ty} {cx},{by}" fill="{col}" fill-opacity="0.08" stroke="{col}" stroke-opacity="0.7" stroke-width="2"/><circle cx="{cx}" cy="{}" r="5" fill="{col}"/>"#,
+                    (ty + ty + by) / 3.0
+                );
+            }
+            ControlKind::Xypad => {
+                let a = (cw.min(ch - 30.0) * 0.45).max(10.0);
+                let cy = y + ch / 2.0 + 8.0;
+                let _ = write!(
+                    s,
+                    r#"<rect x="{}" y="{}" width="{}" height="{}" fill="none" stroke="{col}" stroke-opacity="0.7" stroke-width="2"/><line x1="{}" y1="{cy}" x2="{}" y2="{cy}" stroke="{col}" stroke-opacity="0.4"/><line x1="{cx}" y1="{}" x2="{cx}" y2="{}" stroke="{col}" stroke-opacity="0.4"/><rect x="{}" y="{}" width="10" height="10" fill="{col}"/>"#,
+                    cx - a,
+                    cy - a,
+                    a * 2.0,
+                    a * 2.0,
+                    cx - a,
+                    cx + a,
+                    cy - a,
+                    cy + a,
+                    cx - 5.0,
+                    cy - 5.0
+                );
+            }
+            ControlKind::Custom => {
+                let _ = write!(
+                    s,
+                    r#"<text x="{cx}" y="{}" font-size="10" fill="{}" text-anchor="middle">⟨{}⟩</text>"#,
+                    y + 16.0,
+                    p.dim,
+                    esc(c.component.as_deref().unwrap_or("?"))
+                );
+            }
             ControlKind::Stepper => {
                 let _ = write!(
                     s,
@@ -196,7 +322,7 @@ pub fn svg(page: &Page, skin: &str, show_bindings: bool) -> String {
             ControlKind::Slider => y + 18.0,
             ControlKind::Lamp => y + ch / 2.0 + 5.0,
             ControlKind::Gauge => y + 22.0,
-            ControlKind::Dpad => y + 18.0,
+            ControlKind::Dpad | ControlKind::Triangle | ControlKind::Xypad => y + 18.0,
             _ => y + ch / 2.0 + 5.0,
         };
         let (tx, anchor) = if c.kind == ControlKind::Lamp {

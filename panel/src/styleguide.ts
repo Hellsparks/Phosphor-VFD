@@ -28,6 +28,24 @@ const SAMPLES: Sample[] = [
   sample('dpad', 'SHIELDS', { out: 'none' }, 200, 200, {
     dirs: { up: { out: 'hat', dir: 'up' }, down: { out: 'hat', dir: 'down' }, left: { out: 'hat', dir: 'left' }, right: { out: 'hat', dir: 'right' } },
   }),
+  sample('triangle', 'POWER', { out: 'none' }, 300, 280, {
+    dirs: { left: joy(30), right: joy(31), down: joy(32), up: joy(33) },
+    sc: [
+      { map: 'spaceship_power', action: 'v_engineering_assignment_weapons_increase', dir: 'left' },
+      { map: 'spaceship_power', action: 'v_engineering_assignment_shields_increase', dir: 'right' },
+      { map: 'spaceship_power', action: 'v_engineering_assignment_engine_increase', dir: 'down' },
+      { map: 'spaceship_power', action: 'v_engineering_assignment_reset', dir: 'up' },
+    ],
+  }),
+  sample('xypad', 'SHIELDS', joy(40), 240, 260, { dirs: { up: joy(41), down: joy(42), left: joy(43), right: joy(44) } }),
+  sample('button', 'RETICLE', joy(45), 180, 70, { shape: 'hex', accent: 'warn' }, [{ name: 'idle' }, { name: 'pressed', pressed: true }]),
+  sample('button', 'PREV', joy(46), 150, 90, { shape: 'chevron_left', accent: 'warn' }),
+  sample('button', 'NEXT', joy(47), 150, 90, { shape: 'chevron_right', accent: 'warn' }),
+  sample('toggle', 'DECOUPLE', joy(48), 140, 60, { shape: 'tab', latch: 'pulse' }, [{ name: 'off', value: false }, { name: 'on', value: true }]),
+  sample('button', 'PIN', joy(49), 120, 50, { shape: 'hex' }),
+  sample('deco', 'POWER', { out: 'none' }, 300, 200, { shape: 'frame' }),
+  sample('deco', 'RULE', { out: 'none' }, 300, 20, { shape: 'rule' }),
+  sample('deco', 'HATCH', { out: 'none' }, 300, 40, { shape: 'hatch' }),
   sample('toggle', 'GEAR', joy(4), 150, 74, { feedback: { signal: 'gear', on: ['deployed'], busy: ['deploying', 'retracting'] } }, [
     { name: 'game deployed', signal: 'deployed' },
     { name: 'game moving', signal: 'deploying' },

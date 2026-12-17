@@ -45,6 +45,23 @@ pub enum ControlKind {
     Knob,
     /// Minus/plus pair; `dirs.down` is minus, `dirs.up` is plus.
     Stepper,
+    /// Three-way split (e.g. the power triangle). Drag a point inside a
+    /// triangle; on release the panel taps `dirs.up` (reset) once, then
+    /// `dirs.left`, `dirs.right` and `dirs.down` (the corners) to move the
+    /// split there. `steps` is how many taps reach a corner from the centre.
+    Triangle,
+    /// Two-way split on a square (e.g. shield faces). Drag a point; on
+    /// release the panel taps `output` (reset) once, then `dirs.up`/`dirs.down`
+    /// and `dirs.left`/`dirs.right` toward it, up to `steps` taps per side.
+    Xypad,
+    /// Decoration only: `shape` is `frame` (outlined panel with a header tab),
+    /// `rule` (hairline with ticks) or `hatch` (striped plate). Not pressable.
+    Deco,
+    /// A runtime component: its look and behaviour come from
+    /// `components/<component>.js` (+ `.css`) in the config folder, loaded by
+    /// the panel without rebuilding the app. Its `press` messages hold
+    /// `output`, `dir` messages hold `dirs`, `axis` messages set an axis output.
+    Custom,
     /// Status lamp driven by a game signal (`feedback`). Not pressable.
     Lamp,
     /// Bar and readout driven by a numeric game signal (`feedback`).
@@ -57,7 +74,7 @@ impl ControlKind {
     pub fn is_interactive(self) -> bool {
         !matches!(
             self,
-            ControlKind::Label | ControlKind::Lamp | ControlKind::Gauge
+            ControlKind::Label | ControlKind::Lamp | ControlKind::Gauge | ControlKind::Deco
         )
     }
     pub fn is_latching(self) -> bool {
@@ -134,6 +151,19 @@ pub struct Control {
     /// game control profile; the host itself never reads it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sc: Vec<ScBind>,
+    /// Triangle and xypad: taps from the centre to a corner or edge (default 4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<u8>,
+    /// Outline: `hex`, `chevron_left`, `chevron_right` or `tab` for buttons,
+    /// holds and toggles; `frame`, `rule` or `hatch` for deco.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<String>,
+    /// Custom only: the component's name (file `components/<name>.js`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    /// Custom only: free settings passed to the component as `def.props`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub props: Option<serde_json::Value>,
 }
 
 /// One Star Citizen action bound to a control's output (or one of its `dirs`).
@@ -214,6 +244,70 @@ pub struct Module {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skin: Option<String>,
     pub pages: Vec<Page>,
+    /// Runtime components this module uses, carried along in exported files.
+    /// The library stores them in its components folder and keeps the module
+    /// itself without them.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub components: std::collections::BTreeMap<String, ComponentSource>,
+}
+
+/// The source of a runtime component (see `ControlKind::Custom`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ComponentSource {
+    pub js: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub css: String,
+}
+
+/// Largest component source file.
+pub const MAX_COMPONENT_BYTES: usize = 256 * 1024;
+
+/// A component shared on its own: `<name>.vfdc.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ComponentBundle {
+    /// Always "phosphor-component"; tells a component file from a module.
+    pub kind: String,
+    pub format: u32,
+    pub name: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub version: String,
+    #[serde(default)]
+    pub description: String,
+    pub js: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub css: String,
+}
+
+pub const COMPONENT_BUNDLE_KIND: &str = "phosphor-component";
+
+impl ComponentBundle {
+    pub fn check(&self) -> Result<(), ModuleError> {
+        if self.kind != COMPONENT_BUNDLE_KIND {
+            return Err(ModuleError::Invalid("not a component file".into()));
+        }
+        check_component(&self.name, &self.js, &self.css)
+    }
+}
+
+fn check_component(name: &str, js: &str, css: &str) -> Result<(), ModuleError> {
+    if !is_component_name(name) {
+        return Err(ModuleError::Invalid(format!(
+            "component name {name:?} must be 1-48 characters of a-z, 0-9, - and _"
+        )));
+    }
+    if js.len() > MAX_COMPONENT_BYTES || css.len() > MAX_COMPONENT_BYTES {
+        return Err(ModuleError::Invalid(format!(
+            "component {name:?} is over 256 KB"
+        )));
+    }
+    if !js.contains("export default") {
+        return Err(ModuleError::Invalid(format!(
+            "component {name:?} has no `export default`"
+        )));
+    }
+    Ok(())
 }
 
 /// Library listing entry.
@@ -282,6 +376,9 @@ impl Module {
     }
 
     pub fn validate(&self) -> Result<(), ModuleError> {
+        for (name, c) in &self.components {
+            check_component(name, &c.js, &c.css)?;
+        }
         let bad = |m: String| Err(ModuleError::Invalid(m));
         if self.format != FORMAT {
             return Err(ModuleError::Format(self.format));
@@ -378,6 +475,14 @@ fn check_output(o: &Output, id: &str) -> Result<(), ModuleError> {
     Ok(())
 }
 
+/// Component names become file names: a-z, 0-9, `-`, `_`, 1-48 characters.
+pub fn is_component_name(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 48
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+}
+
 fn check_control(c: &Control) -> Result<(), ModuleError> {
     let bad = |m: &str| Err(ModuleError::Invalid(format!("control {:?}: {m}", c.id)));
     check_output(&c.output, &c.id)?;
@@ -405,6 +510,18 @@ fn check_control(c: &Control) -> Result<(), ModuleError> {
             return bad("feedback max must be above 0");
         }
     }
+    if let Some(shape) = c.shape.as_deref() {
+        let ok = match c.kind {
+            ControlKind::Deco => true, // checked below
+            ControlKind::Button | ControlKind::Hold | ControlKind::Toggle => {
+                matches!(shape, "hex" | "chevron_left" | "chevron_right" | "tab")
+            }
+            _ => false,
+        };
+        if !ok {
+            return bad("shape must be hex, chevron_left, chevron_right or tab, on a button, hold or toggle");
+        }
+    }
     match c.kind {
         ControlKind::Slider | ControlKind::Knob => {
             if !matches!(c.output, Output::Axis { .. }) {
@@ -414,18 +531,76 @@ fn check_control(c: &Control) -> Result<(), ModuleError> {
                 return bad("initial must be 0.0-1.0");
             }
         }
-        ControlKind::Dpad | ControlKind::Stepper => {
+        ControlKind::Dpad | ControlKind::Stepper | ControlKind::Triangle => {
             let Some(dirs) = &c.dirs else {
-                return bad("dpad and stepper need dirs");
+                return bad("dpad, stepper and triangle need dirs");
             };
             if c.kind == ControlKind::Stepper && (dirs.up.is_none() || dirs.down.is_none()) {
                 return bad("stepper needs dirs.up (plus) and dirs.down (minus)");
+            }
+            if c.kind == ControlKind::Triangle
+                && (dirs.left.is_none() || dirs.right.is_none() || dirs.down.is_none())
+            {
+                return bad(
+                    "triangle needs dirs.left, dirs.right and dirs.down (the corners); dirs.up is reset",
+                );
+            }
+            if c.steps.is_some_and(|n| !(1..=20).contains(&n)) {
+                return bad("steps must be 1-20");
             }
             for o in dirs.iter() {
                 check_output(o, &c.id)?;
                 if o.is_analog() {
                     return bad("dpad directions cannot be axes");
                 }
+            }
+        }
+        ControlKind::Xypad => {
+            let ok = c.dirs.as_ref().is_some_and(|d| {
+                d.up.is_some() && d.down.is_some() && d.left.is_some() && d.right.is_some()
+            });
+            if !ok {
+                return bad("xypad needs dirs.up, down, left and right");
+            }
+            for o in c.dirs.iter().flat_map(|d| d.iter()) {
+                check_output(o, &c.id)?;
+                if o.is_analog() {
+                    return bad("xypad directions cannot be axes");
+                }
+            }
+            if c.output.is_analog() {
+                return bad("xypad reset output cannot be an axis");
+            }
+            if c.steps.is_some_and(|n| !(1..=20).contains(&n)) {
+                return bad("steps must be 1-20");
+            }
+        }
+        ControlKind::Custom => {
+            let Some(name) = c.component.as_deref() else {
+                return bad("custom needs a component name");
+            };
+            if !is_component_name(name) {
+                return bad("component name must be 1-48 characters of a-z, 0-9, - and _");
+            }
+            for o in c.dirs.iter().flat_map(|d| d.iter()) {
+                check_output(o, &c.id)?;
+                if o.is_analog() {
+                    return bad("custom dirs cannot be axes");
+                }
+            }
+            if c.props
+                .as_ref()
+                .is_some_and(|p| p.to_string().len() > 16 * 1024)
+            {
+                return bad("props must be under 16 KB");
+            }
+        }
+        ControlKind::Deco => {
+            if !matches!(c.output, Output::None) {
+                return bad("deco cannot fire outputs");
+            }
+            if !matches!(c.shape.as_deref(), None | Some("frame" | "rule" | "hatch")) {
+                return bad("deco shape must be frame, rule or hatch");
             }
         }
         ControlKind::Label => {}
@@ -557,6 +732,10 @@ pub mod migrate {
                 _ => continue, // images and unknown types are dropped
             };
             controls.push(Control {
+                steps: None,
+                shape: None,
+                component: None,
+                props: None,
                 id,
                 kind,
                 label,
@@ -589,6 +768,7 @@ pub mod migrate {
                 controls,
                 phone: None,
             }],
+            components: Default::default(),
         })
     }
 }
@@ -620,6 +800,25 @@ mod tests {
             invert: false,
         };
         assert!(matches!(m.validate(), Err(ModuleError::Invalid(_))));
+    }
+
+    #[test]
+    fn triangle_needs_three_corners() {
+        let json = |dirs: &str, steps: &str| {
+            format!(
+                r#"{{"format":2,"id":"t","name":"T","author":"a","version":"1","pages":[{{"id":"p","name":"P","short":"P",
+                "canvas":{{"w":400,"h":400}},"controls":[{{"id":"pwr","kind":"triangle","label":"Power",
+                "rect":{{"x":0,"y":0,"w":300,"h":280}},{steps}"dirs":{dirs}}}]}}]}}"#
+            )
+        };
+        let full = r#"{"left":{"out":"joy_button","button":1},"right":{"out":"joy_button","button":2},
+            "down":{"out":"joy_button","button":3},"up":{"out":"joy_button","button":4}}"#;
+        let m = Module::from_json(&json(full, r#""steps":6,"#)).unwrap();
+        assert_eq!(m.control("pwr").unwrap().steps, Some(6));
+        let no_down =
+            r#"{"left":{"out":"joy_button","button":1},"right":{"out":"joy_button","button":2}}"#;
+        assert!(Module::from_json(&json(no_down, "")).is_err());
+        assert!(Module::from_json(&json(full, r#""steps":0,"#)).is_err());
     }
 
     #[test]

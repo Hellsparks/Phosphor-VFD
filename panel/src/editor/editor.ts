@@ -493,7 +493,7 @@ export class Editor {
 
     if (takesFeedback(c.kind)) out.push(...this.feedbackEditor(c))
 
-    if (c.kind !== 'label' && !isGameOnly(c.kind)) {
+    if (c.kind !== 'label' && c.kind !== 'deco' && !isGameOnly(c.kind)) {
       out.push(h('div', { class: 'vfd-hd' }, 'OUTPUT', h('b', {}, '03')))
       if (usesDirs(c.kind)) {
         const dirs = c.kind === 'stepper' ? (['down', 'up'] as HatDir[]) : DIRS
@@ -592,17 +592,19 @@ export class Editor {
     const wasAxis = isAxisKind(c.kind)
     const hadDirs = usesDirs(c.kind)
     c.kind = kind
-    if (isAxisKind(kind) !== wasAxis || usesDirs(kind) !== hadDirs || kind === 'label') {
+    if (isAxisKind(kind) !== wasAxis || usesDirs(kind) !== hadDirs || kind === 'label' || kind === 'deco') {
       Object.assign(c, defaultOutput(this.mod!, kind))
       if (!usesDirs(kind)) delete c.dirs
     }
     if (kind === 'toggle' || kind === 'rocker') c.latch ??= 'latch'
+    // shapes are per kind: button/hold/toggle outlines, deco styles
+    if (kind === 'deco' ? !['frame', 'rule', 'hatch'].includes(c.shape ?? 'frame') : !['button', 'hold', 'toggle'].includes(kind)) delete c.shape
     if (isGameOnly(kind)) {
       Object.assign(c, defaultOutput(this.mod!, kind))
       delete c.dirs
       c.feedback ??= defaultFeedback(kind)
     } else if (!takesFeedback(kind)) delete c.feedback
-    if (c.output.out === 'none' && !isGameOnly(kind) && kind !== 'label' && !usesDirs(kind)) Object.assign(c, defaultOutput(this.mod!, kind))
+    if (c.output.out === 'none' && !isGameOnly(kind) && kind !== 'label' && kind !== 'deco' && !usesDirs(kind)) Object.assign(c, defaultOutput(this.mod!, kind))
   }
 
   /** Output type + its fields. Axis-only for sliders and knobs, digital otherwise. */

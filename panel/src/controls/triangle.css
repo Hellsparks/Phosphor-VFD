@@ -1,0 +1,49 @@
+@layer controls {
+  .vfd-ctl[data-kind='triangle'] {
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 6px 6px 8px;
+    border-color: transparent;
+    background: none;
+  }
+  .vfd-ctl[data-kind='triangle']::before, .vfd-ctl[data-kind='triangle']::after { display: none; }
+  .vfd-ctl[data-kind='triangle'] .vfd-lbl { font-size: 13px; letter-spacing: 0.16em; color: var(--vfd-dim); }
+  .vfd-tri { flex: 1; min-height: 0; width: 100%; touch-action: none; cursor: crosshair; overflow: visible; }
+  .vfd-tri-grid { stroke: rgb(var(--vfd-fg-rgb) / 0.18); stroke-width: 0.6; }
+  .vfd-tri-edge { fill: rgb(var(--vfd-fg-rgb) / 0.04); stroke: var(--vfd-fg); stroke-width: 1.2; stroke-linejoin: round; }
+  .vfd-tri-share { fill: rgb(var(--vfd-fg-rgb) / 0.16); stroke: rgb(var(--vfd-fg-rgb) / 0.5); stroke-width: 0.6; }
+  .vfd-tri-ghost { fill: none; stroke: var(--vfd-dim); stroke-width: 0.8; stroke-dasharray: 1.5 1.5; }
+  .vfd-tri-dot { fill: var(--vfd-screen); stroke: var(--vfd-fg-hi); stroke-width: 1.6; }
+  .vfd-ctl[data-kind='triangle'][data-state='active'] .vfd-tri-dot { fill: var(--vfd-fg); }
+  .vfd-ctl[data-kind='triangle'][data-state='sending'] .vfd-tri-edge { stroke: var(--vfd-fg-hi); }
+
+  .vfd-tri-corner {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font: 400 11px var(--vfd-mono);
+    letter-spacing: 0.08em;
+    color: var(--vfd-dim);
+    pointer-events: none;
+  }
+  .vfd-tri-corner b { font-weight: 400; color: var(--vfd-fg); font-size: 13px; }
+  .vfd-tri-corner[data-corner='left'] { left: 8px; top: 28px; text-align: left; }
+  .vfd-tri-corner[data-corner='right'] { right: 8px; top: 28px; text-align: right; }
+  .vfd-tri-corner[data-corner='down'] { left: 50%; bottom: 8px; transform: translateX(-50%); }
+
+  .vfd-tri-reset {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 4px 8px;
+    border: 1px solid var(--vfd-line);
+    border-radius: var(--vfd-key-radius);
+    background: none;
+    color: var(--vfd-dim);
+    font: 400 10px var(--vfd-mono);
+    letter-spacing: 0.1em;
+  }
+  .vfd-tri-reset:active { color: var(--vfd-ink); background: var(--vfd-fg); }
+  .vfd-tri-reset[disabled] { display: none; }
+}

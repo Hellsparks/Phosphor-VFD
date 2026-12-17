@@ -381,13 +381,26 @@ impl Engine {
             return fx;
         };
         match (c.kind, msg) {
-            (ControlKind::Button, ClientMsg::Press { down: true, .. }) => {
+            (ControlKind::Button | ControlKind::Xypad, ClientMsg::Press { down: true, .. }) => {
                 if let Output::Macro { steps } = &c.output {
                     self.run_macro(steps, &mut fx);
                 } else {
                     self.tap(lines_of(&c.output), Duration::ZERO, &mut fx);
                 }
                 fx.push(Self::fired(&c, "TAP"));
+            }
+            // a custom component sends down and up itself, so press is a hold
+            (ControlKind::Custom, ClientMsg::Press { down, .. }) if !c.output.is_analog() => {
+                if let Output::Macro { steps } = &c.output {
+                    if down {
+                        self.run_macro(steps, &mut fx);
+                    }
+                } else {
+                    self.hold(Owner::Conn(conn), &lines_of(&c.output), down);
+                }
+                if down {
+                    fx.push(Self::fired(&c, "TAP"));
+                }
             }
             (ControlKind::Hold, ClientMsg::Press { down, .. }) => {
                 self.hold(Owner::Conn(conn), &lines_of(&c.output), down);
@@ -415,7 +428,10 @@ impl Engine {
                 }));
                 fx.push(Self::fired(&c, if on { "ON" } else { "OFF" }));
             }
-            (ControlKind::Slider | ControlKind::Knob, ClientMsg::Axis { v, .. }) => {
+            (
+                ControlKind::Slider | ControlKind::Knob | ControlKind::Custom,
+                ClientMsg::Axis { v, .. },
+            ) => {
                 let v = if v.is_finite() {
                     v.clamp(0.0, 1.0)
                 } else {
@@ -428,7 +444,14 @@ impl Engine {
                     value: Value::Level(v),
                 }));
             }
-            (ControlKind::Dpad | ControlKind::Stepper, ClientMsg::Dir { dir, down, .. }) => {
+            (
+                ControlKind::Dpad
+                | ControlKind::Stepper
+                | ControlKind::Triangle
+                | ControlKind::Xypad
+                | ControlKind::Custom,
+                ClientMsg::Dir { dir, down, .. },
+            ) => {
                 if let Some(o) = c.dirs.as_ref().and_then(|d| d.get(dir)) {
                     let o = o.clone();
                     self.hold(Owner::Conn(conn), &lines_of(&o), down);
