@@ -94,7 +94,13 @@
       "out": "joy_button",
       "button": 1
      },
-     "initial": 1
+     "initial": 1,
+     "sc": [
+      {
+       "map": "spaceship_power",
+       "action": "v_power_toggle"
+      }
+     ]
     },
     {
      "id": "engines",
@@ -110,7 +116,13 @@
       "out": "joy_button",
       "button": 2
      },
-     "initial": 1
+     "initial": 1,
+     "sc": [
+      {
+       "map": "spaceship_power",
+       "action": "v_power_toggle_thrusters"
+      }
+     ]
     },
     {
      "id": "shields",
@@ -126,7 +138,13 @@
       "out": "joy_button",
       "button": 3
      },
-     "initial": 1
+     "initial": 1,
+     "sc": [
+      {
+       "map": "spaceship_power",
+       "action": "v_power_toggle_shields"
+      }
+     ]
     },
     {
      "id": "gear",
@@ -151,7 +169,13 @@
        "deploying",
        "retracting"
       ]
-     }
+     },
+     "sc": [
+      {
+       "map": "spaceship_movement",
+       "action": "v_toggle_landing_system"
+      }
+     ]
     },
     {
      "id": "lights",
@@ -169,7 +193,13 @@
      },
      "feedback": {
       "signal": "lights"
-     }
+     },
+     "sc": [
+      {
+       "map": "lights_controller",
+       "action": "v_lights"
+      }
+     ]
     },
     {
      "id": "vtol",
@@ -187,7 +217,13 @@
      },
      "feedback": {
       "signal": "vtol"
-     }
+     },
+     "sc": [
+      {
+       "map": "spaceship_movement",
+       "action": "v_vtol_toggle"
+      }
+     ]
     },
     {
      "id": "doors",
@@ -221,7 +257,13 @@
      "output": {
       "out": "joy_button",
       "button": 8
-     }
+     },
+     "sc": [
+      {
+       "map": "spaceship_movement",
+       "action": "v_atc_request"
+      }
+     ]
     },
     {
      "id": "lock",
@@ -256,7 +298,13 @@
       "out": "joy_button",
       "button": 10
      },
-     "accent": "warn"
+     "accent": "warn",
+     "sc": [
+      {
+       "map": "spaceship_movement",
+       "action": "v_afterburner"
+      }
+     ]
     },
     {
      "id": "brake",
@@ -272,7 +320,13 @@
       "out": "joy_button",
       "button": 11
      },
-     "accent": "warn"
+     "accent": "warn",
+     "sc": [
+      {
+       "map": "spaceship_movement",
+       "action": "v_brake"
+      }
+     ]
     },
     {
      "id": "thr",
@@ -287,7 +341,13 @@
      "output": {
       "out": "axis",
       "axis": "z"
-     }
+     },
+     "sc": [
+      {
+       "map": "spaceship_movement",
+       "action": "v_strafe_longitudinal"
+      }
+     ]
     },
     {
      "id": "wpn",
@@ -364,7 +424,29 @@
        "out": "hat",
        "dir": "right"
       }
-     }
+     },
+     "sc": [
+      {
+       "map": "spaceship_defensive",
+       "action": "v_shield_raise_level_forward",
+       "dir": "up"
+      },
+      {
+       "map": "spaceship_defensive",
+       "action": "v_shield_raise_level_back",
+       "dir": "down"
+      },
+      {
+       "map": "spaceship_defensive",
+       "action": "v_shield_raise_level_left",
+       "dir": "left"
+      },
+      {
+       "map": "spaceship_defensive",
+       "action": "v_shield_raise_level_right",
+       "dir": "right"
+      }
+     ]
     },
     {
      "id": "spool",
@@ -382,7 +464,13 @@
      },
      "feedback": {
       "signal": "mode.spooled"
-     }
+     },
+     "sc": [
+      {
+       "map": "seat_general",
+       "action": "v_set_quantum_mode"
+      }
+     ]
     },
     {
      "id": "qjump",
@@ -398,7 +486,13 @@
       "out": "joy_button",
       "button": 15
      },
-     "accent": "warn"
+     "accent": "warn",
+     "sc": [
+      {
+       "map": "spaceship_quantum",
+       "action": "v_toggle_qdrive_engagement"
+      }
+     ]
     },
     {
      "id": "decoupled",
@@ -419,7 +513,13 @@
       "on": [
        "false"
       ]
-     }
+     },
+     "sc": [
+      {
+       "map": "spaceship_movement",
+       "action": "v_ifcs_vector_decoupling_toggle"
+      }
+     ]
     },
     {
      "id": "cruise",
@@ -583,7 +683,13 @@
      "output": {
       "out": "joy_button",
       "button": 30
-     }
+     },
+     "sc": [
+      {
+       "map": "spaceship_weapons",
+       "action": "v_weapon_cycle_aimmode"
+      }
+     ]
     },
     {
      "id": "arm",
@@ -598,7 +704,13 @@
      "output": {
       "out": "joy_button",
       "button": 31
-     }
+     },
+     "sc": [
+      {
+       "map": "seat_general",
+       "action": "v_toggle_missile_mode"
+      }
+     ]
     },
     {
      "id": "launch",
@@ -614,7 +726,13 @@
       "out": "joy_button",
       "button": 32
      },
-     "accent": "warn"
+     "accent": "warn",
+     "sc": [
+      {
+       "map": "spaceship_missiles",
+       "action": "v_weapon_toggle_launch_missile"
+      }
+     ]
     },
     {
      "id": "gimbal",
@@ -629,7 +747,13 @@
      "output": {
       "out": "joy_button",
       "button": 36
-     }
+     },
+     "sc": [
+      {
+       "map": "spaceship_targeting",
+       "action": "v_toggle_weapon_gimbal_lock"
+      }
+     ]
     },
     {
      "id": "tgt_near",
@@ -644,7 +768,13 @@
      "output": {
       "out": "joy_button",
       "button": 35
-     }
+     },
+     "sc": [
+      {
+       "map": "spaceship_targeting",
+       "action": "v_target_nearest_hostile"
+      }
+     ]
     },
     {
      "id": "esp",
@@ -662,7 +792,13 @@
      },
      "feedback": {
       "signal": "ifcs.esp"
-     }
+     },
+     "sc": [
+      {
+       "map": "spaceship_movement",
+       "action": "v_ifcs_toggle_esp"
+      }
+     ]
     },
     {
      "id": "cm_flare",
@@ -677,7 +813,13 @@
      "output": {
       "out": "joy_button",
       "button": 33
-     }
+     },
+     "sc": [
+      {
+       "map": "spaceship_defensive",
+       "action": "v_weapon_countermeasure_decoy_launch"
+      }
+     ]
     },
     {
      "id": "cm_chaff",
@@ -692,7 +834,13 @@
      "output": {
       "out": "joy_button",
       "button": 34
-     }
+     },
+     "sc": [
+      {
+       "map": "spaceship_defensive",
+       "action": "v_weapon_countermeasure_noise_launch"
+      }
+     ]
     },
     {
      "id": "h_ship",

@@ -27,6 +27,16 @@ export interface Control {
   initial?: number
   accent?: string
   feedback?: Feedback
+  /** Star Citizen actions for the control profile export; the panel ignores them. */
+  sc?: ScBind[]
+}
+
+/** A Star Citizen action, e.g. {map: 'spaceship_movement', action: 'v_toggle_landing_system'}. */
+export interface ScBind {
+  map: string
+  action: string
+  dir?: HatDir
+  mode?: string
 }
 
 /** Binds a control to a game signal, e.g. {signal: 'gear', on: ['deployed'], busy: ['deploying']}. */

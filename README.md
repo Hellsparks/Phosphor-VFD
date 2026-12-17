@@ -43,7 +43,9 @@ troubleshooting and building from source. The wiki source is in [`docs/wiki`](do
 ![Skins](docs/images/skins.png)
 
 Make your own: [Themes](https://github.com/Hellsparks/Phosphor-VFD/wiki/Themes). There is an
-AI skill for themes, controls and modules in [`skills/phosphor-panels`](skills/phosphor-panels/SKILL.md).
+AI skill for themes, controls and modules in [`skills/phosphor-panels`](skills/phosphor-panels/SKILL.md),
+and an [MCP server](https://github.com/Hellsparks/Phosphor-VFD/wiki/AI-Assistant-MCP) that lets an AI
+assistant build panels from a screenshot, push them live and write a Star Citizen control profile.
 
 ## Build
 

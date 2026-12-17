@@ -31,5 +31,5 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: npm ci && npm run build
         working-directory: panel
-      - run: cargo test -p vfd-core -p vfd-output -p vfd-server
+      - run: cargo test -p vfd-core -p vfd-output -p vfd-server -p vfd-mcp
       - run: cargo build -p phosphor-vfd

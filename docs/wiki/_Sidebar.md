@@ -9,5 +9,6 @@
 - [[Controls and outputs|Controls]]
 - [[Star Citizen feedback|Star-Citizen-Feedback]]
 - [[Themes]]
+- [[AI assistant (MCP)|AI-Assistant-MCP]]
 - [[Building from source|Building-from-Source]]
 - [[Troubleshooting]]

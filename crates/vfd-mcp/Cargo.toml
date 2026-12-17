@@ -1,0 +1,24 @@
+[package]
+name = "vfd-mcp"
+description = "Phosphor VFD MCP server: lets an AI assistant build, edit, preview, import and export panel modules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+vfd-core.workspace = true
+vfd-server.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+base64 = "0.22"
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
+getrandom = "0.4"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[[bin]]
+name = "phosphor-vfd-mcp"
+path = "src/main.rs"
