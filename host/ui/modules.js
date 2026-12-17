@@ -119,5 +119,7 @@ export function mount(root) {
   }
 
   render()
+  // modules saved from outside (the MCP, a file copy) show when the window gets focus
+  window.addEventListener('focus', render)
   return { refresh: render }
 }
