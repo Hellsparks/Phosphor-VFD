@@ -1,5 +1,6 @@
 import type { ControlKind } from '../types'
 import { button } from './button'
+import { custom } from './custom'
 import { deco } from './deco'
 import { dpad } from './dpad'
 import { gauge } from './gauge'
@@ -26,10 +27,12 @@ export const controls: Record<ControlKind, ControlFactory> = {
   triangle,
   xypad,
   deco,
+  custom,
   lamp,
   gauge,
   label,
 }
 
 export { resetLabelCounter } from './label'
+export { reloadComponents } from './custom'
 export type { ControlContext, ControlView } from './types'

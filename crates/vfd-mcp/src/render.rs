@@ -277,6 +277,15 @@ pub fn svg(page: &Page, skin: &str, show_bindings: bool) -> String {
                     cy - 5.0
                 );
             }
+            ControlKind::Custom => {
+                let _ = write!(
+                    s,
+                    r#"<text x="{cx}" y="{}" font-size="10" fill="{}" text-anchor="middle">⟨{}⟩</text>"#,
+                    y + 16.0,
+                    p.dim,
+                    esc(c.component.as_deref().unwrap_or("?"))
+                );
+            }
             ControlKind::Stepper => {
                 let _ = write!(
                     s,

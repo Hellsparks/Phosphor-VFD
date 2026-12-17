@@ -434,7 +434,11 @@ pub fn auto_assign(m: &mut Value, first: u8) -> Result<String, String> {
                         }
                     }
                 }
-                k if k.is_interactive() && none(c.get("output")) => {
+                k if k.is_interactive()
+                    && none(c.get("output"))
+                    && !(k == ControlKind::Custom
+                        && c.get("dirs").is_some_and(|d| d.is_object())) =>
+                {
                     let b = take_button(&mut used_buttons)?;
                     c["output"] = json!({"out":"joy_button","button":b});
                     changed.push(format!("{id}=button {b}"));

@@ -67,7 +67,7 @@ export function uniqueId(m: Module, base: string): string {
 
 const SIZES: Record<ControlKind, [number, number]> = {
   button: [150, 70], hold: [150, 70], toggle: [150, 70], rocker: [220, 56],
-  slider: [80, 280], knob: [130, 160], stepper: [220, 64], dpad: [200, 200], triangle: [300, 280], xypad: [240, 260], deco: [300, 300], lamp: [150, 50], gauge: [240, 70], label: [300, 30],
+  slider: [80, 280], knob: [130, 160], stepper: [220, 64], dpad: [200, 200], triangle: [300, 280], xypad: [240, 260], deco: [300, 300], custom: [200, 200], lamp: [150, 50], gauge: [240, 70], label: [300, 30],
 }
 
 /** Default output for a kind, picking free buttons and axes. */

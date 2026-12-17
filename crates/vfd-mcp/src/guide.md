@@ -21,6 +21,7 @@ landscape size) and each control a pixel `rect` {x,y,w,h} inside it.
 | `gauge` | bar + readout of a numeric signal | `{"out":"none"}` + `feedback` {signal,max,unit} |
 | `xypad` | two-way split on a square (shield faces): drag a marker, release to apply | `output` = reset, `dirs` up/down/left/right; `steps` taps per side (default 4) |
 | `label` | section header, 20 px tall | none |
+| `custom` | a runtime component from the components folder (`component`, `props`); see `component_guide` file "runtime" | `output` for press/axis, `dirs` for dir messages |
 | `deco` | decoration only; `shape`: `frame` (outlined panel, `label` in a header tab), `rule` (hairline), `hatch` (striped plate) | none |
 
 Outputs: `{"out":"joy_button","button":4}`, `{"out":"axis","axis":"z"}` (x y z rx ry rz slider dial),
@@ -112,8 +113,10 @@ For SC toggle actions use `latch: "pulse"` or a `feedback` signal, else the butt
 
 ## When a kind does not fit
 
-If the picture needs something no kind can show (a radar scope, a text display, a two-axis
-pad), use the closest kind and say so. A new kind is real code: a TypeScript factory and CSS in
+If the picture needs something no kind can show (a radar scope, a text display), write a
+**runtime component**: `component_guide` with file "runtime", then `save_component`, then use
+it as `kind: "custom"`. It loads on the panels without a rebuild or install. Only when the
+user asks for a built-in kind is it real code: a TypeScript factory and CSS in
 `panel/src/controls`, the kind in `crates/vfd-core/src/module.rs` and the engine. Call
 `component_guide` for the step-by-step and the existing sources, then edit the repository and
 rebuild (`cd panel; and npm run build`, then `cargo build`).

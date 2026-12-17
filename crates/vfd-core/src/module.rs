@@ -57,6 +57,11 @@ pub enum ControlKind {
     /// Decoration only: `shape` is `frame` (outlined panel with a header tab),
     /// `rule` (hairline with ticks) or `hatch` (striped plate). Not pressable.
     Deco,
+    /// A runtime component: its look and behaviour come from
+    /// `components/<component>.js` (+ `.css`) in the config folder, loaded by
+    /// the panel without rebuilding the app. Its `press` messages hold
+    /// `output`, `dir` messages hold `dirs`, `axis` messages set an axis output.
+    Custom,
     /// Status lamp driven by a game signal (`feedback`). Not pressable.
     Lamp,
     /// Bar and readout driven by a numeric game signal (`feedback`).
@@ -153,6 +158,12 @@ pub struct Control {
     /// holds and toggles; `frame`, `rule` or `hatch` for deco.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape: Option<String>,
+    /// Custom only: the component's name (file `components/<name>.js`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    /// Custom only: free settings passed to the component as `def.props`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub props: Option<serde_json::Value>,
 }
 
 /// One Star Citizen action bound to a control's output (or one of its `dirs`).
@@ -397,6 +408,14 @@ fn check_output(o: &Output, id: &str) -> Result<(), ModuleError> {
     Ok(())
 }
 
+/// Component names become file names: a-z, 0-9, `-`, `_`, 1-48 characters.
+pub fn is_component_name(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 48
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+}
+
 fn check_control(c: &Control) -> Result<(), ModuleError> {
     let bad = |m: &str| Err(ModuleError::Invalid(format!("control {:?}: {m}", c.id)));
     check_output(&c.output, &c.id)?;
@@ -487,6 +506,26 @@ fn check_control(c: &Control) -> Result<(), ModuleError> {
             }
             if c.steps.is_some_and(|n| !(1..=20).contains(&n)) {
                 return bad("steps must be 1-20");
+            }
+        }
+        ControlKind::Custom => {
+            let Some(name) = c.component.as_deref() else {
+                return bad("custom needs a component name");
+            };
+            if !is_component_name(name) {
+                return bad("component name must be 1-48 characters of a-z, 0-9, - and _");
+            }
+            for o in c.dirs.iter().flat_map(|d| d.iter()) {
+                check_output(o, &c.id)?;
+                if o.is_analog() {
+                    return bad("custom dirs cannot be axes");
+                }
+            }
+            if c.props
+                .as_ref()
+                .is_some_and(|p| p.to_string().len() > 16 * 1024)
+            {
+                return bad("props must be under 16 KB");
             }
         }
         ControlKind::Deco => {
@@ -628,6 +667,8 @@ pub mod migrate {
             controls.push(Control {
                 steps: None,
                 shape: None,
+                component: None,
+                props: None,
                 id,
                 kind,
                 label,

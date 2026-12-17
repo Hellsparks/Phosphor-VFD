@@ -24,6 +24,7 @@
 @import '../controls/xypad.css';
 @import '../controls/deco.css';
 @import '../controls/shapes.css';
+@import '../controls/custom.css';
 @import '../controls/lamp.css';
 @import '../controls/gauge.css';
 @import './skins.css';

@@ -112,8 +112,14 @@ pub static SOURCES: &[(&str, &str)] = &[
     ),
 ];
 
+/// How to write a runtime component (no rebuild).
+pub const RUNTIME: &str = include_str!("runtime.md");
+
 pub fn get(path: &str) -> Option<&'static str> {
     let path = path.trim_start_matches("./");
+    if path == "runtime" || path == "runtime.md" {
+        return Some(RUNTIME);
+    }
     SOURCES
         .iter()
         .find(|(p, _)| *p == path || p.rsplit('/').next() == Some(path))

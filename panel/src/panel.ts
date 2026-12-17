@@ -1,4 +1,4 @@
-import { controls, resetLabelCounter, type ControlView } from './controls'
+import { controls, reloadComponents, resetLabelCounter, type ControlView } from './controls'
 import { h } from './dom'
 import type { Link, LinkState } from './net'
 import type { Module, Page, Rect, ServerMsg, Signal, Value } from './types'
@@ -73,6 +73,7 @@ export class Panel {
         this.build()
         break
       case 'module': {
+        reloadComponents()
         // Swap in place: keep the page you are on (by id) and fullscreen.
         const pageId = this.page()?.id
         this.module = m.module

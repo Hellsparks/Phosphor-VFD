@@ -42,15 +42,23 @@ const point = (w: [number, number, number]): [number, number] => [
 
 /**
  * Taps per corner to move the split from the centre (after a reset) to w.
- * A third each is the centre; a whole corner is `steps` taps.
+ * Each tap moves the point 1/steps of the way from the centre toward its
+ * corner, which takes share from the other two. Writing the move from the
+ * centre as a sum of corner pushes a_i >= 0 gives a_i = d_i - min(d), with
+ * d = w - 1/3: at most two corners get taps, and a corner itself is
+ * `steps` taps (100 %).
  */
 export function taps(w: [number, number, number], steps: number): [number, number, number] {
-  return w.map((v) => Math.round((Math.max(0, v - 1 / 3) / (2 / 3)) * steps)) as [number, number, number]
+  const d = w.map((v) => v - 1 / 3)
+  const lo = Math.min(...d)
+  return d.map((v) => Math.round((v - lo) * steps)) as [number, number, number]
 }
 
-/** Weights the game ends up with after those taps, so the dot shows what was sent. */
-function snapped(t: [number, number, number], steps: number): [number, number, number] {
-  return clampW(t.map((n) => 1 / 3 + (n / steps) * (2 / 3)) as [number, number, number])
+/** Where the game ends up after those taps, so the dot shows what was sent. */
+export function snapped(t: [number, number, number], steps: number): [number, number, number] {
+  const a = t.map((n) => n / steps)
+  const sum = a[0] + a[1] + a[2]
+  return clampW(a.map((ai) => 1 / 3 + ai - sum / 3) as [number, number, number])
 }
 
 const WORDS: [RegExp, string][] = [[/weapon/, 'WPN'], [/shield/, 'SHD'], [/engine|thruster/, 'ENG']]

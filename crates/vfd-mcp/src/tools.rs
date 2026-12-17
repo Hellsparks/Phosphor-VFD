@@ -90,6 +90,20 @@ pub fn list() -> Value {
         {"name":"test_output","title":"Fire an output (bind helper)",
          "description":"Ask the running host to fire an output after a delay, e.g. to bind it in the game's keybinding screen: {\"out\":\"joy_button\",\"button\":12}, delay_ms 3000.",
          "inputSchema":schema(json!({"output":{"type":"object"},"delay_ms":{"type":"integer","minimum":0,"maximum":10000}}),&["output"])},
+        {"name":"save_component","title":"Create or replace a runtime component",
+         "description":"Write a runtime component: an ES module (`js`, default export `(def, ctx) => ({el, set?, signal?})`) and optional `css`, stored in the host's components folder. Panels load it with no rebuild or install; a control uses it with kind \"custom\" and component \"<name>\". reload=true (default) re-sends the active module so connected panels pick up the change now. Read `component_guide` with file \"runtime\" first.",
+         "inputSchema":schema(json!({"name":{"type":"string","description":"a-z, 0-9, - and _"},"js":{"type":"string"},
+            "css":{"type":"string","description":"Optional. Empty string removes the stylesheet; omit to keep it."},
+            "reload":{"type":"boolean"}}),&["name","js"])},
+        {"name":"list_components","title":"List runtime components",
+         "description":"Runtime components in the host's components folder.",
+         "inputSchema":schema(json!({}),&[]),"annotations":{"readOnlyHint":true}},
+        {"name":"get_component","title":"Get a runtime component",
+         "description":"Source of a runtime component (js and css).",
+         "inputSchema":schema(json!({"name":{"type":"string"}}),&["name"]),"annotations":{"readOnlyHint":true}},
+        {"name":"delete_component","title":"Delete a runtime component",
+         "description":"Remove a runtime component's files. Controls that use it show an error box.",
+         "inputSchema":schema(json!({"name":{"type":"string"}}),&["name"]),"annotations":{"destructiveHint":true}},
         {"name":"component_guide","title":"Component (control kind) guide",
          "description":"How to add or change a control kind, skin or token, with the existing source files. No file: the guide and the file list. With file (e.g. \"toggle.ts\", \"lamp.css\", \"skins.css\"): that source.",
          "inputSchema":schema(json!({"file":{"type":"string"}}),&[]),"annotations":{"readOnlyHint":true}},
@@ -112,6 +126,10 @@ pub fn call(ctx: &Ctx, name: &str, a: &Value) -> Value {
         "list_signals" => list_signals(ctx, a),
         "test_output" => test_output(ctx, a),
         "component_guide" => component_guide(a),
+        "save_component" => save_component(ctx, a),
+        "list_components" => Ok(text(pretty(&ctx.library.list_components()))),
+        "get_component" => get_component(ctx, a),
+        "delete_component" => delete_component(ctx, a),
         other => Err(format!("unknown tool {other:?}")),
     };
     r.unwrap_or_else(fail)
@@ -155,7 +173,23 @@ fn get_module(ctx: &Ctx, a: &Value) -> R {
 /// Save, then activate (live when the host runs). Returns a report.
 fn store(ctx: &Ctx, m: &mut Module, activate: bool, dry_run: bool) -> Result<String, String> {
     m.id = library::safe_id(&m.id);
-    let warnings = lint::lint(m);
+    let mut warnings = lint::lint(m);
+    let have: Vec<String> = ctx
+        .library
+        .list_components()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    for c in m.controls() {
+        if let Some(name) = c.component.as_deref() {
+            if !have.iter().any(|h| h == name) {
+                warnings.push(format!(
+                    "{}: component {name:?} is not in the components folder yet (save_component)",
+                    c.id
+                ));
+            }
+        }
+    }
     let warn = if warnings.is_empty() {
         "no warnings".to_string()
     } else {
@@ -546,6 +580,90 @@ fn test_output(ctx: &Ctx, a: &Value) -> R {
     )))
 }
 
+fn save_component(ctx: &Ctx, a: &Value) -> R {
+    let name = str_arg(a, "name").ok_or("name is required")?;
+    let js = a
+        .get("js")
+        .and_then(|v| v.as_str())
+        .ok_or("js is required")?;
+    if !js.contains("export default") {
+        return Err("js must be an ES module with `export default (def, ctx) => ({ el })`".into());
+    }
+    let css = a.get("css").and_then(|v| v.as_str());
+    ctx.library
+        .save_component(name, js, css)
+        .map_err(|e| e.to_string())?;
+    let mut report = format!(
+        "saved component {name} ({} bytes js{}) in {}",
+        js.len(),
+        css.map(|c| format!(", {} bytes css", c.len()))
+            .unwrap_or_default(),
+        ctx.library.components_dir().display()
+    );
+    let users: Vec<String> = ctx
+        .library
+        .list()
+        .into_iter()
+        .filter_map(|i| ctx.library.get(&i.id).ok())
+        .filter(|m| m.controls().any(|c| c.component.as_deref() == Some(name)))
+        .map(|m| m.id)
+        .collect();
+    if !users.is_empty() {
+        report.push_str(&format!(
+            "
+used by: {}",
+            users.join(", ")
+        ));
+    }
+    if a.get("reload").and_then(|v| v.as_bool()).unwrap_or(true) {
+        let host = ctx.host();
+        let active = ctx.library.active();
+        let uses = active
+            .controls()
+            .any(|c| c.component.as_deref() == Some(name));
+        if host.running() && uses {
+            match host.connect().and_then(|mut s| {
+                let r = s.save(&active, true);
+                s.close();
+                r
+            }) {
+                Ok(_) => report.push_str(
+                    "
+reloaded: connected panels load the new version now",
+                ),
+                Err(e) => report.push_str(&format!(
+                    "
+not reloaded ({e}); panels get it on their next module load"
+                )),
+            }
+        }
+    }
+    Ok(text(report))
+}
+
+fn delete_component(ctx: &Ctx, a: &Value) -> R {
+    let name = str_arg(a, "name").ok_or("name is required")?;
+    ctx.library
+        .delete_component(name)
+        .map_err(|e| e.to_string())?;
+    Ok(text(format!("deleted component {name}")))
+}
+
+fn get_component(ctx: &Ctx, a: &Value) -> R {
+    let name = str_arg(a, "name").ok_or("name is required")?;
+    let js = ctx
+        .library
+        .component_file(&format!("{name}.js"))
+        .ok_or_else(|| format!("no component {name:?}"))?;
+    let css = ctx.library.component_file(&format!("{name}.css"));
+    Ok(text(format!(
+        "// {name}.js\n{}\n\n/* {name}.css */\n{}",
+        String::from_utf8_lossy(&js),
+        css.map(|c| String::from_utf8_lossy(&c).into_owned())
+            .unwrap_or_else(|| "(none)".into())
+    )))
+}
+
 fn component_guide(a: &Value) -> R {
     match str_arg(a, "file") {
         Some(f) => components::get(f)
@@ -554,7 +672,9 @@ fn component_guide(a: &Value) -> R {
         None => {
             let files: Vec<&str> = components::SOURCES.iter().map(|(p, _)| *p).collect();
             Ok(text(format!(
-                "{}\n\n## Embedded sources (component_guide file=...)\n{}\n\nThese are the sources this server was built from. Edit the repository copy, then rebuild the panel and the host.",
+                "{}\n\n{}\n\n## Built-in kinds (repository, needs a rebuild)\n\n{}\n\n## Embedded sources (component_guide file=...)\n{}\n\nThese are the sources this server was built from. Edit the repository copy, then rebuild the panel and the host.",
+                "**New controls: write a runtime component first** (`component_guide` file \"runtime\", then `save_component`). It needs no rebuild or install.",
+                components::RUNTIME,
                 components::SKILL,
                 files.join("\n")
             )))

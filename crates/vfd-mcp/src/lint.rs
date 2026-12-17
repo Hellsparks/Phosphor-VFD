@@ -108,6 +108,7 @@ pub fn lint(m: &Module) -> Vec<String> {
                 && a.kind != ControlKind::Stepper
                 && a.kind != ControlKind::Triangle
                 && a.kind != ControlKind::Xypad
+                && !(a.kind == ControlKind::Custom && a.dirs.is_some())
                 && matches!(a.output, Output::None)
             {
                 w.push(format!(

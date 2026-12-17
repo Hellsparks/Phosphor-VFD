@@ -253,3 +253,124 @@ mod tests {
         assert!(parse_upload(&[0xff, 0xfe]).is_err());
     }
 }
+
+/// A runtime component: `components/<name>.js` and optional `<name>.css`.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ComponentInfo {
+    pub name: String,
+    pub css: bool,
+    pub bytes: u64,
+}
+
+/// Largest component file accepted.
+pub const MAX_COMPONENT_BYTES: usize = 256 * 1024;
+
+impl Library {
+    /// Where runtime components live, next to `modules/`.
+    pub fn components_dir(&self) -> PathBuf {
+        self.dir
+            .parent()
+            .map(|p| p.join("components"))
+            .unwrap_or_else(|| PathBuf::from("components"))
+    }
+
+    pub fn list_components(&self) -> Vec<ComponentInfo> {
+        let dir = self.components_dir();
+        let mut out: Vec<ComponentInfo> = std::fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let p = e.path();
+                let name = p.file_stem()?.to_str()?.to_string();
+                (p.extension()? == "js" && vfd_core::module::is_component_name(&name)).then(|| {
+                    ComponentInfo {
+                        css: dir.join(format!("{name}.css")).exists(),
+                        bytes: e.metadata().map(|m| m.len()).unwrap_or(0),
+                        name,
+                    }
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out
+    }
+
+    /// Read `<name>.js` or `<name>.css`.
+    pub fn component_file(&self, file: &str) -> Option<Vec<u8>> {
+        let (name, ext) = file.rsplit_once('.')?;
+        if !vfd_core::module::is_component_name(name) || !matches!(ext, "js" | "css") {
+            return None;
+        }
+        std::fs::read(self.components_dir().join(file)).ok()
+    }
+
+    /// Write a component. `css` None leaves an existing stylesheet alone;
+    /// an empty string removes it.
+    pub fn save_component(
+        &self,
+        name: &str,
+        js: &str,
+        css: Option<&str>,
+    ) -> Result<(), LibraryError> {
+        if !vfd_core::module::is_component_name(name) {
+            return Err(LibraryError::NotAModule(
+                "component name must be 1-48 characters of a-z, 0-9, - and _".into(),
+            ));
+        }
+        if js.len() > MAX_COMPONENT_BYTES || css.is_some_and(|c| c.len() > MAX_COMPONENT_BYTES) {
+            return Err(LibraryError::TooLarge);
+        }
+        let dir = self.components_dir();
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(dir.join(format!("{name}.js")), js)?;
+        match css {
+            Some("") => {
+                let _ = std::fs::remove_file(dir.join(format!("{name}.css")));
+            }
+            Some(c) => std::fs::write(dir.join(format!("{name}.css")), c)?,
+            None => {}
+        }
+        Ok(())
+    }
+
+    pub fn delete_component(&self, name: &str) -> Result<(), LibraryError> {
+        if !vfd_core::module::is_component_name(name) {
+            return Err(LibraryError::NotFound(name.into()));
+        }
+        let dir = self.components_dir();
+        let js = dir.join(format!("{name}.js"));
+        if !js.exists() {
+            return Err(LibraryError::NotFound(name.into()));
+        }
+        std::fs::remove_file(js)?;
+        let _ = std::fs::remove_file(dir.join(format!("{name}.css")));
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod component_tests {
+    use super::*;
+
+    #[test]
+    fn components_round_trip_and_reject_bad_names() {
+        let tmp = std::env::temp_dir().join(format!("vfd-comp-{}", std::process::id()));
+        let lib = Library::open(&tmp).unwrap();
+        lib.save_component(
+            "ring",
+            "export default () => ({ el: document.body })",
+            Some(".r{}"),
+        )
+        .unwrap();
+        assert_eq!(lib.list_components()[0].name, "ring");
+        assert!(lib.list_components()[0].css);
+        assert!(lib.component_file("ring.js").is_some());
+        assert!(lib.component_file("../modules/x.js").is_none());
+        assert!(lib.component_file("ring.html").is_none());
+        assert!(lib.save_component("../evil", "", None).is_err());
+        lib.delete_component("ring").unwrap();
+        assert!(lib.list_components().is_empty());
+        let _ = std::fs::remove_dir_all(tmp);
+    }
+}
