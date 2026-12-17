@@ -174,6 +174,55 @@ fn get_module(ctx: &Ctx, a: &Value) -> R {
     )))
 }
 
+/// Outputs this module uses for a different game action than itself or
+/// another stored module does.
+fn conflicts(ctx: &Ctx, m: &Module) -> Vec<String> {
+    use std::collections::HashMap;
+    let pairs = |m: &Module| -> Vec<(String, String, String)> {
+        m.controls()
+            .filter_map(|c| serde_json::to_value(c).ok())
+            .flat_map(|c| {
+                let id = c["id"].as_str().unwrap_or("?").to_string();
+                crate::buttons::bindings(&c)
+                    .into_iter()
+                    .filter_map(move |(o, a)| Some((crate::buttons::key(&o)?, a, id.clone())))
+            })
+            .collect()
+    };
+    let mut seen: HashMap<String, (String, String)> = HashMap::new();
+    let mut out = Vec::new();
+    for (k, a, id) in pairs(m) {
+        match seen.get(&k) {
+            Some((a2, id2)) if *a2 != a => {
+                out.push(format!("{id}: {k} also fires {a2} ({id2}) in this module"))
+            }
+            _ => {
+                seen.insert(k, (a, id));
+            }
+        }
+    }
+    // the built-in example predates the button plan; it is not part of a setup
+    for info in ctx.library.list() {
+        if info.id == m.id || info.builtin {
+            continue;
+        }
+        let Ok(other) = ctx.library.get(&info.id) else {
+            continue;
+        };
+        for (k, a2, _) in pairs(&other) {
+            if let Some((a, id)) = seen.get(&k) {
+                if *a != a2 {
+                    out.push(format!(
+                        "{id}: {k} fires {a2} in module {}; Star Citizen can bind one action per output",
+                        info.id
+                    ));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Save, then activate (live when the host runs). Returns a report.
 fn store(ctx: &Ctx, m: &mut Module, activate: bool, dry_run: bool) -> Result<String, String> {
     m.id = library::safe_id(&m.id);
@@ -184,6 +233,7 @@ fn store(ctx: &Ctx, m: &mut Module, activate: bool, dry_run: bool) -> Result<Str
         .into_iter()
         .map(|c| c.name)
         .collect();
+    warnings.extend(conflicts(ctx, m));
     for c in m.controls() {
         if let Some(name) = c.component.as_deref() {
             if !have.iter().any(|h| h == name) && !m.components.contains_key(name) {

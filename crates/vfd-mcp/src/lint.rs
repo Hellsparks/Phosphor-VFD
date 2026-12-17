@@ -90,6 +90,21 @@ pub fn lint(m: &Module) -> Vec<String> {
                     a.id
                 ));
             }
+            if let Ok(cv) = serde_json::to_value(a) {
+                for (o, action) in crate::buttons::bindings(&cv) {
+                    if let (Some(want), Some(have)) =
+                        (crate::buttons::planned(&action), crate::buttons::key(&o))
+                    {
+                        let want = crate::buttons::key(&want).unwrap_or_default();
+                        if want != have {
+                            w.push(format!(
+                                "{}: {action} is on {want} in the button plan, not {have}",
+                                a.id
+                            ));
+                        }
+                    }
+                }
+            }
             if let Output::Axis { axis, .. } = &a.output {
                 let axis = format!("{axis:?}").to_lowercase();
                 for b in &a.sc {

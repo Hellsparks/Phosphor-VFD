@@ -61,6 +61,100 @@ slider's or knob's `sc` action; the lint warns when a planned action sits on ano
 
 Switching modules resets every axis to the new module's `initial` values.
 
+## Button plan
+
+Every Star Citizen action has one fixed output in every module, so game bindings never change
+between modules and two modules never fight over a button. `auto_assign` uses it for controls
+with an `sc` action that is in the plan, and the lint warns when a control uses a different
+output or one another module uses for another action. Shared actions (lights, doors, power)
+reuse the same button everywhere. The Linux virtual joystick has 56 buttons and 2 hats, so rare
+actions are right-ctrl + numpad keys, which Star Citizen leaves unbound. A control whose action
+is not in the plan gets a spare button, then a button above 56 (Windows only).
+
+| output | group | Star Citizen action (map) |
+|---|---|---|
+| button 1 | Flight | `v_ifcs_vector_decoupling_toggle` (spaceship_movement) |
+| button 2 | Flight | `v_ifcs_toggle_gforce_safety` (spaceship_movement) |
+| button 3 | Flight | `v_ifcs_speed_limiter_toggle` (spaceship_movement) |
+| button 6 | Flight | `v_ifcs_toggle_esp` (spaceship_movement) |
+| button 7 | Flight | `v_view_freelook_mode` (spaceship_view) |
+| button 8 | Power | `v_engineering_assignment_weapons_increase` (spaceship_power) |
+| button 9 | Power | `v_engineering_assignment_shields_increase` (spaceship_power) |
+| button 10 | Power | `v_engineering_assignment_engine_increase` (spaceship_power) |
+| button 11 | Power | `v_power_throttle_down` (spaceship_power) |
+| button 12 | Power | `v_power_throttle_up` (spaceship_power) |
+| button 13 | Power | `v_engineering_assignment_reset` (spaceship_power) |
+| button 30 | Power | `v_power_toggle` (spaceship_power) |
+| button 31 | Power | `v_power_toggle_shields` (spaceship_power) |
+| button 32 | Power | `v_power_toggle_thrusters` (spaceship_power) |
+| button 33 | Power | `v_power_toggle_weapons` (spaceship_power) |
+| button 4 | Combat | `v_weapon_gimbals_state_toggle` (spaceship_weapons) |
+| button 14 | Targeting | `v_target_pin_selected` (spaceship_targeting) |
+| button 15 | Targeting | `v_target_cycle_pinned_back` (spaceship_targeting_advanced) |
+| button 16 | Targeting | `v_target_cycle_pinned_fwd` (spaceship_targeting_advanced) |
+| button 17 | Targeting | `v_target_cycle_hostile_back` (spaceship_targeting_advanced) |
+| button 18 | Targeting | `v_target_under_reticle` (spaceship_targeting_advanced) |
+| button 19 | Targeting | `v_target_cycle_hostile_reset` (spaceship_targeting_advanced) |
+| button 20 | Targeting | `v_target_cycle_hostile_fwd` (spaceship_targeting_advanced) |
+| button 21 | Targeting | `v_target_cycle_subitem_back` (spaceship_targeting_advanced) |
+| button 22 | Targeting | `v_target_cycle_subitem_fwd` (spaceship_targeting_advanced) |
+| button 23 | Targeting | `v_target_cycle_subitem_reset` (spaceship_targeting_advanced) |
+| button 24 | Targeting | `v_target_cycle_friendly_back` (spaceship_targeting_advanced) |
+| button 25 | Targeting | `v_target_cycle_friendly_fwd` (spaceship_targeting_advanced) |
+| button 26 | Shields | `v_shield_reset_level` (spaceship_defensive) |
+| button 37 | Shields | `v_shield_raise_level_forward` (spaceship_defensive) |
+| button 38 | Shields | `v_shield_raise_level_back` (spaceship_defensive) |
+| button 39 | Shields | `v_shield_raise_level_left` (spaceship_defensive) |
+| button 40 | Shields | `v_shield_raise_level_right` (spaceship_defensive) |
+| button 27 | Ship | `v_lock_all_doors` (spaceship_general) |
+| button 28 | Ship | `v_unlock_all_doors` (spaceship_general) |
+| button 29 | Ship | `v_toggle_scan_mode` (seat_general) |
+| button 34 | Ship | `v_lights` (lights_controller) |
+| button 35 | Ship | `v_open_all_doors` (spaceship_general) |
+| button 36 | Ship | `v_close_all_doors` (spaceship_general) |
+| button 41 | Mining | `v_toggle_mining_mode` (seat_general) |
+| button 42 | Mining | `v_toggle_mining_laser_fire` (spaceship_mining) |
+| button 43 | Mining | `v_toggle_mining_laser_type` (spaceship_mining) |
+| button 44 | Mining | `v_mining_use_consumable1` (spaceship_mining) |
+| button 45 | Mining | `v_mining_use_consumable2` (spaceship_mining) |
+| button 46 | Mining | `v_mining_use_consumable3` (spaceship_mining) |
+| button 47 | Mining | `v_jettison_volatile_cargo` (spaceship_mining) |
+| button 48 | Mining | `v_mining_use_permanent_modifier` (spaceship_mining) |
+| button 49 | Salvage | `v_toggle_salvage_mode` (seat_general) |
+| button 50 | Salvage | `v_salvage_toggle_fire_focused` (spaceship_salvage) |
+| button 51 | Salvage | `v_salvage_toggle_fire_left` (spaceship_salvage) |
+| button 52 | Salvage | `v_salvage_toggle_fire_right` (spaceship_salvage) |
+| button 53 | Salvage | `v_salvage_toggle_fire_fracture` (spaceship_salvage) |
+| button 54 | Salvage | `v_salvage_toggle_fire_disintegrate` (spaceship_salvage) |
+| button 55 | Salvage | `v_salvage_toggle_gimbal_mode` (spaceship_salvage) |
+| button 56 | Salvage | `v_salvage_reset_gimbal` (spaceship_salvage) |
+| hat 1 up | Salvage | `v_salvage_nudge_up__left` (spaceship_salvage) |
+| hat 1 down | Salvage | `v_salvage_nudge_down__left` (spaceship_salvage) |
+| hat 1 left | Salvage | `v_salvage_nudge_left__left` (spaceship_salvage) |
+| hat 1 right | Salvage | `v_salvage_nudge_right__left` (spaceship_salvage) |
+| hat 2 up | Salvage | `v_salvage_nudge_up__right` (spaceship_salvage) |
+| hat 2 down | Salvage | `v_salvage_nudge_down__right` (spaceship_salvage) |
+| hat 2 left | Salvage | `v_salvage_nudge_left__right` (spaceship_salvage) |
+| hat 2 right | Salvage | `v_salvage_nudge_right__right` (spaceship_salvage) |
+| rctrl+np1 | Salvage | `v_salvage_focus_all_heads` (spaceship_salvage) |
+| rctrl+np2 | Salvage | `v_salvage_focus_left` (spaceship_salvage) |
+| rctrl+np3 | Salvage | `v_salvage_focus_right` (spaceship_salvage) |
+| rctrl+np4 | Salvage | `v_salvage_focus_fracture` (spaceship_salvage) |
+| rctrl+np5 | Salvage | `v_salvage_focus_disintegrate` (spaceship_salvage) |
+| rctrl+np6 | Salvage | `v_salvage_cycle_modifiers_left` (spaceship_salvage) |
+| rctrl+np7 | Salvage | `v_salvage_cycle_modifiers_right` (spaceship_salvage) |
+| rctrl+np8 | Salvage | `v_salvage_cycle_modifiers_focused` (spaceship_salvage) |
+| rctrl+np9 | Salvage | `v_salvage_cycle_modifiers_structural` (spaceship_salvage) |
+| rctrl+np0 | Salvage | `v_salvage_toggle_beam_spacing_axis` (spaceship_salvage) |
+| rctrl+npplus | Scanning | `v_inc_scan_focus_level` (spaceship_scanning) |
+| rctrl+npminus | Scanning | `v_dec_scan_focus_level` (spaceship_scanning) |
+| rctrl+npmul | Scanning | `v_ui_next_scan_tab` (spaceship_scanning) |
+| rctrl+npdiv | Scanning | `v_ui_prev_scan_tab` (spaceship_scanning) |
+| rctrl+npdot | Scanning | `v_ui_next_contact` (spaceship_scanning) |
+| rctrl+npenter | Scanning | `v_ui_prev_contact` (spaceship_scanning) |
+| rctrl+home | Scanning | `v_scanning_trigger_scan` (spaceship_scanning) |
+| button 5 | spare | anything else |
+
 ## Layout rules
 
 - 10 px grid, whole pixels. Touch targets at least 60×50, 10 px between controls.
